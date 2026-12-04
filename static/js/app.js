@@ -1459,7 +1459,7 @@ async function openMedicineModal(slugOrId) {
         <p style="font-size: 0.95rem; line-height: 1.6; color: var(--color-text-main); margin-bottom: 0.75rem;">
           ${isAr ? med.dosage_instructions_ar : med.dosage_instructions_en}
         </p>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; background: #fff; padding: 1rem; border-radius: var(--radius-md); border: 1px solid #e2e8f0;">
+        <div class="modal-dosing-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 0.75rem; background: #fff; padding: 1rem; border-radius: var(--radius-md); border: 1px solid #e2e8f0;">
           <div>
             <span style="font-size: 0.8rem; color: var(--color-text-secondary); display: block;">${isAr ? 'معدل التكرار:' : 'Frequency:'}</span>
             <strong style="font-size: 0.92rem; color: var(--color-primary-dark);">${freq}</strong>
@@ -2003,7 +2003,7 @@ function renderAIScanResults(result) {
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin-top: 1rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1rem; margin-top: 1rem;">
           ${result.candidates.map(c => `
             <div style="background: #fff; border: 1.5px solid #cbd5e1; border-radius: var(--radius-lg); padding: 1.15rem; display: flex; flex-direction: column; justify-content: space-between; transition: all 0.2s ease;">
               <div>
@@ -2104,7 +2104,7 @@ function renderAIScanResults(result) {
         ` : ''}
       </div>
 
-      <div class="scan-report-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem;">
+      <div class="scan-report-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.25rem;">
         <!-- 1. Indications (بتاع إيه؟) -->
         <div class="scan-report-card scan-card-uses" style="background: #f0fdf4; border: 1.5px solid #86efac; border-radius: var(--radius-lg); padding: 1.25rem;">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
@@ -2651,6 +2651,7 @@ async function handleSignOut() {
 function updateAuthUI() {
   State.currentUser = ApiClient.getCurrentUser();
   const authContainer = document.getElementById("nav-auth-container");
+  const mobileAuthContainer = document.getElementById("mobile-drawer-auth");
   const navHistory = document.getElementById("nav-item-history");
   const mobileHistory = document.getElementById("mobile-item-history");
   const isAr = getLanguage() === "ar";
@@ -2659,17 +2660,28 @@ function updateAuthUI() {
     if (navHistory) navHistory.style.display = "inline-block";
     if (mobileHistory) mobileHistory.style.display = "block";
 
+    const displayName = escapeHtml(State.currentUser.full_name || State.currentUser.email);
+    const isAdmin = State.currentUser.role === 'admin';
+
     if (authContainer) {
       authContainer.innerHTML = `
-        <div style="display: flex; align-items: center; gap: 0.5rem;">
-          <button class="btn btn-outline btn-sm" onclick="navigateTo('history')" title="${isAr ? 'عرض سجلي ونشاطي الطبي' : 'View My Medical Activity'}" style="display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 700; color: var(--color-primary-dark); background: rgba(37, 99, 235, 0.08); border-color: rgba(37, 99, 235, 0.25);">
-            <i data-lucide="history" style="width: 14px; height: 14px; color: var(--color-primary);"></i>
-            <span>${escapeHtml(State.currentUser.full_name || State.currentUser.email)}</span>
+        <div class="nav-auth-row">
+          <button class="btn btn-outline btn-sm nav-user-pill" onclick="navigateTo('history')" title="${isAr ? 'عرض سجلي ونشاطي الطبي' : 'View My Medical Activity'}">
+            <i data-lucide="history" style="width: 14px; height: 14px; color: var(--color-primary); flex-shrink: 0;"></i>
+            <span class="nav-user-name">${displayName}</span>
           </button>
-          ${State.currentUser.role === 'admin' ? `
-            <button class="btn btn-outline btn-sm" onclick="navigateTo('admin')">${t('nav_admin')}</button>
+          ${isAdmin ? `
+            <button class="btn btn-outline btn-sm nav-admin-btn" onclick="navigateTo('admin')">${t('nav_admin')}</button>
           ` : ''}
-          <button class="btn btn-secondary btn-sm" onclick="handleSignOut()">${t('nav_signout')}</button>
+          <button class="btn btn-secondary btn-sm nav-signout-btn" onclick="handleSignOut()">${t('nav_signout')}</button>
+        </div>
+      `;
+    }
+    if (mobileAuthContainer) {
+      mobileAuthContainer.innerHTML = `
+        <div style="display: flex; flex-direction: column; gap: 0.5rem; width: 100%;">
+          ${isAdmin ? `<button class="btn btn-outline btn-sm" style="width: 100%; justify-content: center;" onclick="navigateTo('admin'); toggleMobileMenu();">${t('nav_admin')}</button>` : ''}
+          <button class="btn btn-secondary btn-sm" style="width: 100%; justify-content: center;" onclick="handleSignOut(); toggleMobileMenu();">${t('nav_signout')}</button>
         </div>
       `;
     }
@@ -2679,14 +2691,22 @@ function updateAuthUI() {
 
     if (authContainer) {
       authContainer.innerHTML = `
-        <div style="display: flex; gap: 0.4rem; align-items: center;">
-          <button class="btn btn-primary btn-sm" onclick="navigateTo('login')" title="${isAr ? 'تسجيل الدخول أو إنشاء حساب' : 'Sign In or Create Account'}">
+        <div class="nav-auth-row">
+          <button class="btn btn-primary btn-sm nav-signin-btn" onclick="navigateTo('login')" title="${isAr ? 'تسجيل الدخول أو إنشاء حساب' : 'Sign In or Create Account'}">
             <i data-lucide="log-in" style="width: 14px; height: 14px;"></i>
             <span>${t('nav_signin')}</span>
           </button>
-          <button class="btn btn-outline btn-sm" onclick="handleDirectLogin()" title="${isAr ? 'تسجيل الدخول المباشر بحساب تجريبي نشط' : 'Instant Demo Login'}" style="padding: 0.35rem 0.55rem;">
+          <button class="btn btn-outline btn-sm nav-demo-btn" onclick="handleDirectLogin()" title="${isAr ? 'تسجيل الدخول المباشر بحساب تجريبي نشط' : 'Instant Demo Login'}" style="padding: 0.35rem 0.55rem;">
             <i data-lucide="zap" style="width: 14px; height: 14px;"></i>
           </button>
+        </div>
+      `;
+    }
+    if (mobileAuthContainer) {
+      mobileAuthContainer.innerHTML = `
+        <div style="display: flex; gap: 0.5rem; width: 100%;">
+          <button class="btn btn-primary btn-sm" style="flex: 1; justify-content: center;" onclick="navigateTo('login'); toggleMobileMenu();">${t('nav_signin')}</button>
+          <button class="btn btn-outline btn-sm" onclick="handleDirectLogin(); toggleMobileMenu();" title="${isAr ? 'دخول سريع' : 'Demo Login'}"><i data-lucide="zap" style="width: 14px; height: 14px;"></i></button>
         </div>
       `;
     }
@@ -2988,7 +3008,7 @@ function renderHistoryTimeline(activities, filterType = "all") {
     }
 
     return `
-      <div style="background: var(--color-white); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 1.15rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; box-shadow: var(--shadow-sm); transition: transform 0.15s ease, box-shadow 0.15s ease;">
+      <div class="history-timeline-item" style="background: var(--color-white); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 1.15rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 0.85rem; flex-wrap: wrap; box-shadow: var(--shadow-sm); transition: transform 0.15s ease, box-shadow 0.15s ease;">
         <div style="display: flex; align-items: center; gap: 0.9rem; min-width: 0;">
           <div style="width: 42px; height: 42px; border-radius: 12px; background: ${iconBg}; color: white; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: 0 4px 10px rgba(0,0,0,0.08);">
             <i data-lucide="${icon}" style="width: 20px; height: 20px;"></i>

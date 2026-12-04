@@ -2266,3 +2266,709 @@ textarea.form-control {
   50% { transform: scale(1.25); opacity: 1; }
   100% { transform: scale(0.95); opacity: 0.8; }
 }
+
+/* ==========================================================================
+   COMPREHENSIVE RESPONSIVE ARCHITECTURE (Desktop, Tablet & 390px Mobile)
+   Preserves colors, design identity, and animations with zero overflow.
+   ========================================================================== */
+
+html {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+/* Navbar Refinement: Single-row crisp layout on desktop, clean drawer on <=1120px */
+.nav-container {
+  gap: 0.75rem;
+}
+
+.brand-logo {
+  flex-shrink: 0;
+}
+
+.nav-links {
+  gap: 0.25rem;
+  flex-wrap: nowrap;
+}
+
+.nav-item a {
+  padding: 0.4rem 0.55rem;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+
+.nav-actions {
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.lang-segmented-btn {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.nav-auth-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.nav-user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 700;
+  color: var(--color-primary-dark);
+  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(37, 99, 235, 0.25);
+  max-width: 165px;
+}
+
+.nav-user-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-admin-btn,
+.nav-signout-btn,
+.nav-signin-btn {
+  white-space: nowrap;
+}
+
+/* Mobile Drawer */
+.mobile-drawer {
+  background: var(--color-white);
+  border-bottom: 1px solid var(--color-border);
+  padding: 1rem 1.25rem;
+  box-shadow: var(--shadow-md);
+  position: sticky;
+  top: 72px;
+  z-index: 99;
+}
+
+.mobile-drawer-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.mobile-drawer-list a {
+  display: block;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  color: var(--color-text-main);
+  font-weight: 600;
+  font-size: 0.95rem;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.mobile-drawer-list a:hover {
+  background-color: rgba(124, 58, 237, 0.08);
+  color: var(--color-primary-purple);
+}
+
+.mobile-drawer-auth-row {
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.mobile-drawer-lang-row {
+  margin-top: 0.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  justify-content: center;
+}
+
+/* Checker & Interactions Dual Grids */
+.checker-controls-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto;
+  gap: 1rem;
+  align-items: flex-end;
+  margin-top: 1rem;
+}
+
+.checker-plus-sep {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--color-primary-purple);
+  padding-bottom: 0.65rem;
+  text-align: center;
+}
+
+.checker-submit-btn {
+  height: 44px;
+  white-space: nowrap;
+}
+
+.interaction-inputs-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 1rem;
+  align-items: center;
+}
+
+.interaction-plus-sep {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--color-primary-purple);
+  text-align: center;
+  padding-top: 1.5rem;
+}
+
+/* Search Filter Bar */
+.search-filter-bar {
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  padding: 1.5rem;
+  margin-bottom: 2rem;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.search-input-wrap {
+  flex: 1 1 260px;
+  min-width: 0;
+  position: relative;
+}
+
+.search-select {
+  width: auto;
+  min-width: 170px;
+  flex: 0 1 auto;
+}
+
+.search-checkboxes {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* Leaflet & Assistant Panels */
+.leaflet-panel-card {
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  padding: 2rem;
+  margin-bottom: 2rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.assistant-chat-shell {
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  height: clamp(440px, 68vh, 600px);
+}
+
+.assistant-prompts-bar {
+  padding: 0.75rem 1.25rem;
+  background: var(--color-bg-light);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+}
+
+.assistant-prompts-bar .btn {
+  flex-shrink: 0;
+}
+
+.assistant-input-bar {
+  padding: 1rem 1.25rem;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-white);
+  display: flex;
+  gap: 0.75rem;
+}
+
+/* Showcase Stage Card Layout */
+.showcase-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1.15rem;
+}
+
+.showcase-tag-verified,
+.showcase-tag-category,
+.showcase-tag-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.7rem;
+  border-radius: var(--radius-full);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.showcase-tag-verified {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+
+.showcase-tag-category {
+  background: rgba(37, 99, 235, 0.1);
+  color: #1D4ED8;
+}
+
+.showcase-tag-note {
+  background: rgba(124, 58, 237, 0.1);
+  color: #6D28D9;
+}
+
+.showcase-drug-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.showcase-drug-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.showcase-trade-name {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--color-primary-dark);
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.showcase-secondary-name {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.showcase-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  margin-top: 0.65rem;
+}
+
+.showcase-meta-item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+}
+
+.showcase-meta-item .meta-label {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.showcase-meta-item .meta-value {
+  font-weight: 700;
+  color: var(--color-primary-dark);
+}
+
+.showcase-meta-item .meta-value.active-highlight {
+  color: var(--color-primary);
+}
+
+.showcase-capsule-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-lg);
+  background: rgba(37, 99, 235, 0.06);
+  border: 1px solid rgba(37, 99, 235, 0.15);
+  flex-shrink: 0;
+}
+
+.showcase-clinical-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.showcase-clinical-box {
+  border-radius: var(--radius-lg);
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-light);
+}
+
+.showcase-clinical-box.indication-box {
+  background: #F0FDF4;
+  border-color: #BBF7D0;
+}
+
+.showcase-clinical-box.caution-box {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+}
+
+.showcase-clinical-box .box-header {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.4rem;
+}
+
+.showcase-clinical-box .box-header h4 {
+  font-size: 0.95rem;
+  margin: 0;
+}
+
+.showcase-clinical-box p {
+  font-size: 0.88rem;
+  line-height: 1.65;
+  margin: 0;
+}
+
+.showcase-actions-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+/* Login Showcase Layout */
+.login-showcase-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  align-items: stretch;
+}
+
+.login-showcase-info {
+  background: linear-gradient(145deg, #0A0F2D 0%, #171E4A 50%, #251B4E 100%);
+  border-radius: var(--radius-xl);
+  padding: 2.75rem 2.25rem;
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid rgba(124, 58, 237, 0.3);
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.login-auth-card {
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  padding: 2.25rem 2rem;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+/* Word-wrap protection inside cards and grids */
+.quick-card,
+.step-card,
+.benefit-card,
+.stat-card,
+.review-card,
+.health-card,
+.scan-report-card,
+.interaction-checker-card,
+.dynamic-eval-section,
+.modal-content {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.reviews-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+}
+
+.quick-cards-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+}
+
+/* ==================== BREAKPOINT: COMPACT DESKTOP (1201px - 1420px) ==================== */
+@media (min-width: 1201px) and (max-width: 1420px) {
+  .nav-container {
+    max-width: 100%;
+    padding: 0 0.75rem;
+    gap: 0.35rem;
+  }
+  .brand-logo {
+    font-size: 1.05rem;
+    gap: 0.4rem;
+  }
+  .brand-icon-box {
+    width: 32px;
+    height: 32px;
+  }
+  .nav-links {
+    gap: 0.05rem;
+  }
+  .nav-item a {
+    padding: 0.32rem 0.32rem;
+    font-size: 0.75rem;
+  }
+  .nav-actions {
+    gap: 0.3rem;
+  }
+  .lang-segmented-btn {
+    padding: 0.22rem 0.36rem;
+    font-size: 0.71rem;
+  }
+  .nav-user-pill {
+    max-width: 88px;
+    padding: 0.25rem 0.4rem;
+    font-size: 0.72rem;
+  }
+  .nav-admin-btn,
+  .nav-signout-btn,
+  .nav-signin-btn {
+    padding: 0.25rem 0.42rem;
+    font-size: 0.72rem;
+  }
+  .nav-admin-btn {
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* ==================== BREAKPOINT: LARGE TABLET / SMALL DESKTOP (<= 1200px) ==================== */
+@media (max-width: 1200px) {
+  .nav-links {
+    display: none;
+  }
+  .mobile-menu-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .nav-actions .lang-segmented-control {
+    display: none;
+  }
+  .nav-admin-btn,
+  .nav-signout-btn {
+    display: none;
+  }
+}
+
+/* ==================== BREAKPOINT: TABLET (<= 992px) ==================== */
+@media (max-width: 992px) {
+  .eval-hub-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+  .login-showcase-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+  .checker-controls-grid {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+  .checker-plus-sep {
+    padding-bottom: 0;
+    line-height: 1;
+  }
+  .checker-submit-btn {
+    width: 100%;
+  }
+  .showcase-clinical-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== BREAKPOINT: MOBILE (<= 768px) ==================== */
+@media (max-width: 768px) {
+  .container {
+    padding: 0 1rem;
+  }
+  .view-panel {
+    padding: 1.75rem 0 !important;
+  }
+  .hero-section {
+    padding: 2rem 0 1.75rem;
+  }
+  .hero-content h1 {
+    font-size: 1.95rem;
+  }
+  .hero-content p {
+    font-size: 1rem;
+    margin-bottom: 1.35rem;
+  }
+  .hero-card-preview {
+    padding: 1.25rem;
+  }
+  .section-header {
+    margin-bottom: 1.5rem;
+  }
+  .section-header h2 {
+    font-size: 1.5rem;
+  }
+  .interaction-checker-card,
+  .dynamic-eval-section,
+  .registered-showcase-wrapper,
+  .leaflet-panel-card {
+    padding: 1.25rem;
+    border-radius: var(--radius-lg);
+  }
+  .showcase-stage-card {
+    padding: 1.25rem 1.1rem;
+  }
+  .showcase-capsule-badge {
+    display: none;
+  }
+  .showcase-trade-name {
+    font-size: 1.3rem;
+  }
+  .interaction-inputs-grid {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+  .interaction-plus-sep {
+    padding-top: 0;
+    line-height: 1;
+  }
+  .search-filter-bar {
+    padding: 1rem;
+    gap: 0.75rem;
+  }
+  .search-input-wrap,
+  .search-select,
+  .search-submit-btn {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  .scan-report-grid,
+  .skeleton-cards-grid {
+    grid-template-columns: 1fr;
+  }
+  .scan-upload-zone {
+    padding: 2rem 1rem;
+  }
+  .scan-drug-title {
+    font-size: 1.35rem;
+  }
+  .eval-sentiment-avatars {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+    gap: 0.5rem;
+  }
+  .dynamic-gauge-wrapper {
+    padding: 1.25rem;
+  }
+  .reviews-summary-card {
+    padding: 1.25rem;
+    gap: 1.5rem;
+  }
+  .big-rating-num {
+    font-size: 3rem;
+  }
+  .cta-banner {
+    padding: 2.25rem 1.25rem;
+    margin: 2rem 0;
+  }
+  .cta-banner h2 {
+    font-size: 1.65rem;
+  }
+  .cta-banner p {
+    font-size: 1rem;
+  }
+  .login-showcase-info,
+  .login-auth-card {
+    padding: 1.5rem 1.25rem;
+  }
+  .login-showcase-info h1 {
+    font-size: 1.55rem !important;
+  }
+  .modal-overlay {
+    padding: 0.75rem;
+  }
+  .modal-content {
+    padding: 1.35rem 1.15rem;
+    border-radius: var(--radius-lg);
+  }
+  .footer {
+    padding: 2.5rem 0 1.5rem;
+  }
+  .nav-user-pill {
+    max-width: 120px;
+    padding: 0.35rem 0.6rem;
+    font-size: 0.78rem;
+  }
+  .nav-signin-btn {
+    padding: 0.35rem 0.75rem;
+    font-size: 0.8rem;
+  }
+  .nav-demo-btn {
+    display: none;
+  }
+}
+
+/* ==================== BREAKPOINT: SMALL MOBILE (<= 480px) ==================== */
+@media (max-width: 480px) {
+  .brand-logo {
+    gap: 0.45rem;
+    font-size: 1.15rem;
+  }
+  .brand-icon-box {
+    width: 36px;
+    height: 36px;
+  }
+  .hero-content h1 {
+    font-size: 1.75rem;
+  }
+  .live-ticker-badge {
+    font-size: 0.78rem;
+    padding: 0.35rem 0.85rem;
+  }
+  .stat-number {
+    font-size: 1.85rem;
+  }
+  .assistant-input-bar {
+    padding: 0.75rem;
+    gap: 0.5rem;
+  }
+  .assistant-input-bar .btn {
+    padding: 0.65rem 0.9rem;
+  }
+  .showcase-actions-row .btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .toast-container {
+    left: 1rem !important;
+    right: 1rem !important;
+    bottom: 1rem;
+  }
+}
