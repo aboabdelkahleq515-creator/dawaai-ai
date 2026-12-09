@@ -3080,6 +3080,11 @@ body {
   animation: authSpin 0.7s linear infinite;
 }
 
+.btn-outline .btn-spinner {
+  border-color: rgba(15, 118, 110, 0.25);
+  border-top-color: var(--color-primary);
+}
+
 @keyframes authSpin {
   to {
     transform: rotate(360deg);

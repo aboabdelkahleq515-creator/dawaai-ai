@@ -288,12 +288,35 @@ def test_incorrect_password_and_unknown_account(mock_smtp):
         assert conn.execute("SELECT id FROM users WHERE LOWER(email) = ?;", (ghost_email,)).fetchone() is None
 
 
-# 18. Google OAuth redirect, state validation, and callback
+# 18. Google OAuth: redirect, account selection, callback, invalid state/callback, missing creds, existing/new user, session, logout
 def test_google_oauth_redirect_and_callback(monkeypatch):
-    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-google-client-id")
-    monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", "test-google-client-secret")
+    # 6. Missing Client ID
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "")
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", "")
+    monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
+    monkeypatch.delenv("GOOGLE_CLIENT_SECRET", raising=False)
+    assert client.get("/api/auth/config").json()["google_oauth_enabled"] is False
+    assert client.get("/api/auth/google/login", follow_redirects=False).status_code == 503
 
-    # Step 1: Authorization redirect includes state & select_account
+    # Configure Client ID only -> 7. Missing Client Secret
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "test-google-client-id")
+    assert client.get("/api/auth/config").json()["google_oauth_enabled"] is False
+
+    login_for_secret_test = client.get("/api/auth/google/login?lang=en", follow_redirects=False)
+    assert login_for_secret_test.status_code == 302
+    secret_test_state = urllib.parse.parse_qs(
+        urllib.parse.urlparse(login_for_secret_test.headers["location"]).query
+    )["state"][0]
+    assert client.get(
+        f"/api/auth/google/callback?code=abc&state={urllib.parse.quote(secret_test_state)}",
+        follow_redirects=False,
+    ).status_code == 503
+
+    # Configure both Client ID & Client Secret
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", "test-google-client-secret")
+    assert client.get("/api/auth/config").json()["google_oauth_enabled"] is True
+
+    # 1. Google authorization redirect + 2. Google account selection
     auth_redirect = client.get("/api/auth/google/login?lang=ar", follow_redirects=False)
     assert auth_redirect.status_code == 302
     loc = auth_redirect.headers["location"]
@@ -302,13 +325,16 @@ def test_google_oauth_redirect_and_callback(monkeypatch):
     parsed = urllib.parse.urlparse(loc)
     state = urllib.parse.parse_qs(parsed.query)["state"][0]
 
-    # Step 2: Callback with invalid state fails
-    bad_cb = client.get("/api/auth/google/callback?code=abc&state=tampered_state", follow_redirects=False)
-    assert bad_cb.status_code == 400
+    # 5. Invalid OAuth state
+    assert client.get("/api/auth/google/callback?code=abc&state=tampered_state", follow_redirects=False).status_code == 400
 
-    # Step 3: Valid callback exchanges code and establishes session cookie
+    # 4a. Invalid callback (missing code)
+    assert client.get(f"/api/auth/google/callback?state={urllib.parse.quote(state)}", follow_redirects=False).status_code == 400
+
+    # 3. Successful callback + 9. New Google account + 10. Session creation
     tag = uuid.uuid4().hex[:8]
     google_email = f"oauth_{tag}@gmail.com"
+    google_sub = f"google_sub_{tag}"
     token_resp = MagicMock()
     token_resp.status_code = 200
     token_resp.json.return_value = {"id_token": "real_google_id_token"}
@@ -318,7 +344,7 @@ def test_google_oauth_redirect_and_callback(monkeypatch):
     tokeninfo_resp.json.return_value = {
         "iss": "https://accounts.google.com",
         "aud": "test-google-client-id",
-        "sub": f"google_sub_{tag}",
+        "sub": google_sub,
         "email": google_email,
         "email_verified": "true",
         "name": "OAuth User",
@@ -330,7 +356,30 @@ def test_google_oauth_redirect_and_callback(monkeypatch):
         assert cb.status_code == 302
         assert "dawaai_session" in cb.cookies
 
-    # Step 4: Vercel X-Forwarded-* headers produce https redirect_uri
+    me_res = client.get("/api/auth/me")
+    assert me_res.status_code == 200
+    first_user = me_res.json()
+    assert first_user["email"] == google_email
+    assert first_user["role"] == "user"
+    assert first_user["email_verified"] is True
+
+    # 11. Logout revokes session & clears cookie
+    assert client.post("/api/auth/signout").status_code == 200
+    assert client.get("/api/auth/me").status_code == 401
+
+    # 8. Existing Google account preserves user ID & role
+    login_again = client.get("/api/auth/google/login?lang=en", follow_redirects=False)
+    state2 = urllib.parse.parse_qs(urllib.parse.urlparse(login_again.headers["location"]).query)["state"][0]
+    with patch("app.auth.httpx.AsyncClient.post", new=AsyncMock(return_value=token_resp)), \
+         patch("app.auth.httpx.AsyncClient.get", new=AsyncMock(return_value=tokeninfo_resp)):
+        cb2 = client.get(f"/api/auth/google/callback?code=auth_code_456&state={urllib.parse.quote(state2)}", follow_redirects=False)
+        assert cb2.status_code == 302
+    me_res2 = client.get("/api/auth/me")
+    assert me_res2.status_code == 200
+    assert me_res2.json()["id"] == first_user["id"]
+    client.post("/api/auth/signout")
+
+    # Vercel X-Forwarded-* headers produce https redirect_uri
     forwarded_redirect = client.get(
         "/api/auth/google/login?lang=en",
         headers={"x-forwarded-proto": "https", "x-forwarded-host": "dawaai-ai-vzkd.vercel.app"},
@@ -341,7 +390,7 @@ def test_google_oauth_redirect_and_callback(monkeypatch):
     assert fwd_qs["redirect_uri"][0] == "https://dawaai-ai-vzkd.vercel.app/api/auth/google/callback"
     fwd_state = fwd_qs["state"][0]
 
-    # Step 5: Failed Google login (denied consent & failed token exchange)
+    # 4b. Failed Google login (denied consent & failed token exchange)
     denied_cb = client.get("/api/auth/google/callback?error=access_denied", follow_redirects=False)
     assert denied_cb.status_code == 302
     assert "/login?oauth_error=access_denied" in denied_cb.headers["location"]

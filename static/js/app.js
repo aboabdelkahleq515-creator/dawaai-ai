@@ -2561,7 +2561,14 @@ async function handleEmailPasswordLogin(event) {
   }
 }
 
+let _googleOAuthInProgress = false;
+
 async function handleGoogleOAuthLogin() {
+  if (_googleOAuthInProgress) return;
+  _googleOAuthInProgress = true;
+  clearAuthMessages();
+  setAuthButtonLoading("google-oauth-btn", true);
+
   const isAr = getLanguage() === "ar";
   try {
     const cfg = await ApiClient.getAuthConfig();
@@ -2569,19 +2576,18 @@ async function handleGoogleOAuthLogin() {
       window.location.href = `/api/auth/google/login?lang=${encodeURIComponent(getLanguage())}`;
       return;
     }
-    if (cfg && cfg.is_production) {
-      showToast(isAr ? "تسجيل الدخول عبر Google غير مفعّل حالياً." : "Google OAuth is not configured on this server.", "error");
-      return;
-    }
-    await ApiClient.loginWithGoogle("mock_google_id_token", getLanguage(), true);
-    updateAuthUI();
-    showToast(
-      isAr ? "تم تسجيل الدخول بحساب Google بنجاح!" : "Signed in with Google successfully!",
-      "success"
-    );
-    navigateTo("home");
+    const msg = isAr
+      ? "تسجيل الدخول عبر Google غير مفعل حالياً (يرجى ضبط GOOGLE_CLIENT_ID و GOOGLE_CLIENT_SECRET على الخادم)."
+      : "Google Sign-In is not configured on the server yet (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET missing).";
+    showAuthBox("login-error-box", msg);
+    showToast(isAr ? "تسجيل الدخول عبر Google غير مفعل حالياً" : "Google Sign-In is currently disabled", "error");
   } catch (err) {
-    showToast(err.message || (isAr ? "تعذر تسجيل الدخول عبر Google." : "Google sign-in failed."), "error");
+    const msg = err.message || (isAr ? "تعذر بدء تسجيل الدخول عبر Google." : "Failed to start Google sign-in.");
+    showAuthBox("login-error-box", msg);
+    showToast(msg, "error");
+  } finally {
+    _googleOAuthInProgress = false;
+    setAuthButtonLoading("google-oauth-btn", false);
   }
 }
 
