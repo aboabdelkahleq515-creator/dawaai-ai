@@ -4,50 +4,6 @@
  * interactive medicine tools, mandatory first-use review workflow, and modals.
  */
 
-// Ensure ApiClient and ApiClient.loginLocal are unconditionally defined
-if (typeof ApiClient !== "undefined" && typeof ApiClient.loginLocal !== "function") {
-  ApiClient.loginLocal = async function(payload = {}) {
-    const rawEmail = (payload.email || "").trim() || "demo.patient@dawaai.local";
-    const isAdmin = rawEmail.toLowerCase().includes("admin");
-    const isAr = (payload.preferred_language || (typeof getLanguage === "function" ? getLanguage() : "ar")) === "ar";
-    const defaultFullName = isAdmin
-      ? (isAr ? "مسؤول النظام السريري" : "Clinical Administrator")
-      : (isAr ? "مستخدم دوائي موثق" : "Verified Dawaa'i Patient");
-
-    const fallbackUser = {
-      id: isAdmin ? "usr_admin_001" : "user_demo_patient_001",
-      email: rawEmail,
-      full_name: payload.full_name || defaultFullName,
-      picture_url: null,
-      preferred_language: payload.preferred_language || "ar",
-      role: isAdmin ? "admin" : "user",
-      has_completed_onboarding: true,
-      created_at: new Date().toISOString()
-    };
-    const fallbackToken = "mock_jwt_token_" + Date.now();
-
-    try {
-      if (typeof ApiClient.request === "function") {
-        const data = await ApiClient.request("/auth/login", {
-          method: "POST",
-          body: JSON.stringify(payload)
-        });
-        if (data && data.access_token && data.user) {
-          ApiClient.setToken(data.access_token);
-          ApiClient.setCurrentUser(data.user);
-          return data;
-        }
-      }
-    } catch (e) {
-      console.warn("Using offline mock auth session:", e);
-    }
-
-    ApiClient.setToken(fallbackToken);
-    ApiClient.setCurrentUser(fallbackUser);
-    return { access_token: fallbackToken, token_type: "bearer", user: fallbackUser };
-  };
-}
-
 // Global State
 const State = {
   currentTab: "home",
@@ -80,8 +36,16 @@ function showToast(message, type = "info") {
 // Router and Tab Navigation
 function navigateTo(tabName, pushState = true) {
   State.currentTab = tabName;
-  const validTabs = ["home", "search", "scan", "interactions", "leaflet", "assistant", "login", "admin", "about", "history"];
+  const validTabs = ["home", "search", "scan", "interactions", "leaflet", "assistant", "login", "register", "verify-email", "forgot-password", "reset-password", "admin", "about", "history"];
   const target = validTabs.includes(tabName) ? tabName : "home";
+
+  if (typeof clearAuthMessages === "function") clearAuthMessages();
+
+  if (target === "admin" && (!State.currentUser || State.currentUser.role !== "admin")) {
+    showToast(getLanguage() === "ar" ? "يتطلب الوصول إلى لوحة الإدارة صلاحيات مسؤول معتمد." : "Administrator privileges required.", "warning");
+    navigateTo(State.currentUser ? "home" : "login");
+    return;
+  }
 
   // Hide all view containers
   document.querySelectorAll(".view-panel").forEach(panel => {
@@ -2434,217 +2398,198 @@ function dismissReviewTemporarily() {
   closeModal("modal-review");
 }
 
-// Authentication Handlers
-async function handleDirectLogin() {
-  const isAr = getLanguage() === "ar";
-  try {
-    let result = null;
-    if (typeof ApiClient !== "undefined" && typeof ApiClient.loginLocal === "function") {
-      result = await ApiClient.loginLocal({
-        email: "demo.patient@dawaai.local",
-        preferred_language: getLanguage()
-      });
-    } else if (typeof ApiClient !== "undefined" && typeof ApiClient.loginDemo === "function") {
-      result = await ApiClient.loginDemo({
-        email: "demo.patient@dawaai.local",
-        full_name: isAr ? "مستخدم دوائي موثق" : "Verified Dawaa'i Patient",
-        preferred_language: getLanguage()
-      });
-    } else {
-      const mockUser = {
-        id: "user_demo_patient_001",
-        email: "demo.patient@dawaai.local",
-        full_name: isAr ? "مستخدم دوائي موثق" : "Verified Dawaa'i Patient",
-        role: "user",
-        has_completed_onboarding: true,
-        created_at: new Date().toISOString()
-      };
-      const token = "mock_token_" + Date.now();
-      localStorage.setItem("dawaai_token", token);
-      localStorage.setItem("dawaai_user", JSON.stringify(mockUser));
-      result = { access_token: token, user: mockUser };
-    }
+// Authentication Helpers & Handlers
+let _pendingVerificationEmail = "";
 
-    updateAuthUI();
-    showToast(
-      isAr ? "تم تسجيل الدخول بنجاح! مرحباً بك، مستخدم دوائي موثق." : "Signed in successfully! Welcome, Verified Patient.",
-      "success"
-    );
-  } catch (err) {
-    console.warn("Direct login fallback activated:", err);
-    const mockUser = {
-      id: "user_demo_patient_001",
-      email: "demo.patient@dawaai.local",
-      full_name: isAr ? "مستخدم دوائي موثق" : "Verified Dawaa'i Patient",
-      role: "user",
-      has_completed_onboarding: true,
-      created_at: new Date().toISOString()
-    };
-    const token = "mock_token_" + Date.now();
-    localStorage.setItem("dawaai_token", token);
-    localStorage.setItem("dawaai_user", JSON.stringify(mockUser));
-    updateAuthUI();
-    showToast(
-      isAr ? "تم تسجيل الدخول بنجاح! مرحباً بك، مستخدم دوائي موثق." : "Signed in successfully! Welcome, Verified Patient.",
-      "success"
-    );
+function togglePasswordVisibility(inputId, btn) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  const isHidden = input.type === "password";
+  input.type = isHidden ? "text" : "password";
+  if (btn) {
+    btn.innerHTML = `<i data-lucide="${isHidden ? "eye-off" : "eye"}" style="width: 17px; height: 17px;"></i>`;
+    if (window.lucide) lucide.createIcons();
   }
 }
 
-async function handleInstantLogin() {
-  await handleDirectLogin();
-  navigateTo("home");
+function setAuthButtonLoading(btnId, isLoading) {
+  const btn = document.getElementById(btnId);
+  if (!btn) return;
+  if (isLoading) {
+    btn.dataset.originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    const isAr = getLanguage() === "ar";
+    btn.innerHTML = `<span class="btn-spinner"></span><span>${isAr ? "جارٍ المعالجة..." : "Processing..."}</span>`;
+  } else {
+    btn.disabled = false;
+    if (btn.dataset.originalHtml) {
+      btn.innerHTML = btn.dataset.originalHtml;
+      if (window.lucide) lucide.createIcons();
+    }
+  }
+}
+
+function showAuthBox(boxId, message) {
+  const el = document.getElementById(boxId);
+  if (!el) return;
+  if (message) {
+    el.textContent = message;
+    el.style.display = "block";
+  } else {
+    el.textContent = "";
+    el.style.display = "none";
+  }
+}
+
+function clearAuthMessages() {
+  ["reg-error-box", "login-error-box", "verify-error-box", "verify-info-box", "forgot-error-box", "forgot-info-box", "reset-error-box"].forEach((id) => {
+    showAuthBox(id, "");
+  });
+}
+
+let _resendCountdownTimer = null;
+
+function startResendCountdown(seconds = 60) {
+  const btn = document.getElementById("resend-otp-btn");
+  const label = document.getElementById("resend-countdown-label");
+  if (_resendCountdownTimer) clearInterval(_resendCountdownTimer);
+  let remaining = seconds;
+
+  const render = () => {
+    if (!btn || !label) return;
+    if (remaining > 0) {
+      btn.disabled = true;
+      btn.style.opacity = "0.55";
+      btn.style.pointerEvents = "none";
+      label.textContent = ` (${remaining}s)`;
+    } else {
+      btn.disabled = false;
+      btn.style.opacity = "1";
+      btn.style.pointerEvents = "auto";
+      label.textContent = "";
+      clearInterval(_resendCountdownTimer);
+      _resendCountdownTimer = null;
+    }
+  };
+  render();
+  _resendCountdownTimer = setInterval(() => {
+    remaining -= 1;
+    render();
+  }, 1000);
+}
+
+function updatePasswordStrengthUI(password, prefix) {
+  const rules = {
+    len: password.length >= 8,
+    upper: /[A-Z]/.test(password),
+    lower: /[a-z]/.test(password),
+    num: /\d/.test(password),
+    special: /[!@#$%^&*(),.?":{}|<>\-_+=/\\[\]~;']/.test(password)
+  };
+  let score = 0;
+  Object.keys(rules).forEach((k) => {
+    if (rules[k]) score += 1;
+    const el = document.getElementById(`${prefix}-rule-${k}`);
+    if (el) el.classList.toggle("met", rules[k]);
+  });
+  const fill = document.getElementById(`${prefix}-pw-strength-fill`);
+  if (fill) {
+    const pct = (score / 5) * 100;
+    fill.style.width = `${pct}%`;
+    fill.style.backgroundColor = score <= 2 ? "#EF4444" : (score <= 4 ? "#F59E0B" : "#10B981");
+  }
+}
+
+function validateStrongPasswordClient(password, isAr) {
+  if (!password || password.length < 8) {
+    return isAr ? "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل." : "Password must be at least 8 characters long.";
+  }
+  if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password) || !/[!@#$%^&*(),.?":{}|<>\-_+=/\\[\]~;']/.test(password)) {
+    return isAr
+      ? "يجب أن تحتوي كلمة المرور على حرف كبير وحرف صغير ورقم ورمز خاص."
+      : "Password must include uppercase, lowercase, a number, and a special character.";
+  }
+  return null;
 }
 
 async function handleEmailPasswordLogin(event) {
   if (event) event.preventDefault();
-  const emailInput = document.getElementById("login-input-email");
-  const email = (emailInput ? emailInput.value : "").trim() || "demo.patient@dawaai.local";
+  clearAuthMessages();
+
+  const idInput = document.getElementById("login-input-identifier");
+  const passInput = document.getElementById("login-input-password");
+  const rememberEl = document.getElementById("login-remember-me");
+
+  const identifier = (idInput ? idInput.value : "").trim();
+  const password = passInput ? passInput.value : "";
+  const rememberMe = rememberEl ? rememberEl.checked : true;
   const isAr = getLanguage() === "ar";
-  const isAdmin = email.toLowerCase().includes("admin");
 
+  if (!identifier || !password.trim()) {
+    const msg = isAr ? "يرجى إدخال اسم المستخدم أو البريد الإلكتروني وكلمة المرور." : "Please enter your username or email and password.";
+    showAuthBox("login-error-box", msg);
+    return;
+  }
+
+  setAuthButtonLoading("login-submit-btn", true);
   try {
-    let result = null;
-    if (typeof ApiClient !== "undefined" && typeof ApiClient.loginLocal === "function") {
-      result = await ApiClient.loginLocal({
-        email: email,
-        preferred_language: getLanguage()
-      });
-    } else {
-      const mockUser = {
-        id: isAdmin ? "usr_admin_001" : "user_demo_patient_001",
-        email: email,
-        full_name: isAdmin ? (isAr ? "مسؤول النظام السريري" : "Clinical Administrator") : (isAr ? "مستخدم دوائي موثق" : "Verified Dawaa'i Patient"),
-        role: isAdmin ? "admin" : "user",
-        has_completed_onboarding: true,
-        created_at: new Date().toISOString()
-      };
-      const token = "mock_token_" + Date.now();
-      localStorage.setItem("dawaai_token", token);
-      localStorage.setItem("dawaai_user", JSON.stringify(mockUser));
-      result = { access_token: token, user: mockUser };
-    }
+    const result = await ApiClient.login({
+      identifier,
+      password,
+      remember_me: rememberMe,
+      preferred_language: getLanguage()
+    });
+    State.currentUser = result.user;
+    sessionStorage.removeItem("dawaai_guest_mode");
     updateAuthUI();
     showToast(
-      isAr ? `تم تسجيل الدخول بنجاح بحساب: ${result.user.email}` : `Signed in successfully as: ${result.user.email}`,
+      isAr ? `مرحباً بعودتك، ${result.user.full_name}` : `Welcome back, ${result.user.full_name}`,
       "success"
     );
     navigateTo("home");
   } catch (err) {
-    console.warn("Email login fallback:", err);
-    const mockUser = {
-      id: isAdmin ? "usr_admin_001" : "user_demo_patient_001",
-      email: email,
-      full_name: isAr ? "مستخدم دوائي موثق" : "Verified Dawaa'i Patient",
-      role: isAdmin ? "admin" : "user",
-      has_completed_onboarding: true
-    };
-    localStorage.setItem("dawaai_token", "mock_token_" + Date.now());
-    localStorage.setItem("dawaai_user", JSON.stringify(mockUser));
-    updateAuthUI();
-    showToast(isAr ? `تم تسجيل الدخول بنجاح بحساب: ${email}` : `Signed in as: ${email}`, "success");
-    navigateTo("home");
+    const msg = err.message || (isAr ? "بيانات الدخول غير صحيحة." : "Invalid username/email or password.");
+    showAuthBox("login-error-box", msg);
+    if (err.status === 403 && msg.toLowerCase().includes("verify")) {
+      if (identifier.includes("@")) {
+        _pendingVerificationEmail = identifier.toLowerCase();
+        openVerifyEmailPage(_pendingVerificationEmail, 0);
+      }
+    }
+  } finally {
+    setAuthButtonLoading("login-submit-btn", false);
   }
 }
 
-async function handleRoleLogin(role) {
-  const email = role === "admin" ? "admin@dawaai.local" : "demo.patient@dawaai.local";
+async function handleGoogleOAuthLogin() {
   const isAr = getLanguage() === "ar";
-  const fullName = role === "admin"
-    ? (isAr ? "مسؤول النظام السريري" : "Clinical Administrator")
-    : (isAr ? "مستخدم دوائي موثق" : "Verified Dawaa'i Patient");
-
   try {
-    let result = null;
-    if (typeof ApiClient !== "undefined" && typeof ApiClient.loginLocal === "function") {
-      result = await ApiClient.loginLocal({
-        email: email,
-        full_name: fullName,
-        preferred_language: getLanguage()
-      });
-    } else {
-      const mockUser = {
-        id: role === "admin" ? "usr_admin_001" : "user_demo_patient_001",
-        email: email,
-        full_name: fullName,
-        role: role,
-        has_completed_onboarding: true,
-        created_at: new Date().toISOString()
-      };
-      const token = "mock_token_" + Date.now();
-      localStorage.setItem("dawaai_token", token);
-      localStorage.setItem("dawaai_user", JSON.stringify(mockUser));
-      result = { access_token: token, user: mockUser };
+    const cfg = await ApiClient.getAuthConfig();
+    if (cfg && cfg.google_oauth_enabled) {
+      window.location.href = `/api/auth/google/login?lang=${encodeURIComponent(getLanguage())}`;
+      return;
     }
+    if (cfg && cfg.is_production) {
+      showToast(isAr ? "تسجيل الدخول عبر Google غير مفعّل حالياً." : "Google OAuth is not configured on this server.", "error");
+      return;
+    }
+    await ApiClient.loginWithGoogle("mock_google_id_token", getLanguage(), true);
     updateAuthUI();
     showToast(
-      isAr ? `تم تسجيل الدخول بنجاح بصلاحية: ${role === 'admin' ? 'مسؤول النظام (Admin)' : 'مستخدم عادي'}` : `Signed in as: ${role}`,
-      "success"
-    );
-    if (role === "admin") {
-      navigateTo("admin");
-    } else {
-      navigateTo("home");
-    }
-  } catch (err) {
-    console.warn("Role login fallback:", err);
-    const mockUser = {
-      id: role === "admin" ? "usr_admin_001" : "user_demo_patient_001",
-      email: email,
-      full_name: fullName,
-      role: role,
-      has_completed_onboarding: true
-    };
-    localStorage.setItem("dawaai_token", "mock_token_" + Date.now());
-    localStorage.setItem("dawaai_user", JSON.stringify(mockUser));
-    updateAuthUI();
-    showToast(isAr ? `تم تسجيل الدخول بنجاح بصلاحية: ${role === 'admin' ? 'مسؤول النظام' : 'مستخدم عادي'}` : `Signed in as: ${role}`, "success");
-    if (role === "admin") {
-      navigateTo("admin");
-    } else {
-      navigateTo("home");
-    }
-  }
-}
-
-async function handleMockGoogleLogin() {
-  try {
-    if (typeof ApiClient !== "undefined" && typeof ApiClient.loginWithGoogle === "function") {
-      await ApiClient.loginWithGoogle("mock_google_id_token", getLanguage());
-    } else {
-      const mockUser = {
-        id: "usr_google_demo",
-        email: "demo.patient@dawaai.local",
-        full_name: getLanguage() === "ar" ? "مستخدم دوائي موثق" : "Verified Dawaa'i Patient",
-        role: "user",
-        has_completed_onboarding: true
-      };
-      localStorage.setItem("dawaai_token", "mock_google_token_" + Date.now());
-      localStorage.setItem("dawaai_user", JSON.stringify(mockUser));
-    }
-    updateAuthUI();
-    showToast(
-      getLanguage() === "ar" ? "تم تسجيل الدخول بحساب Google التجريبي بنجاح!" : "Signed in with Demo Google Account successfully!",
+      isAr ? "تم تسجيل الدخول بحساب Google بنجاح!" : "Signed in with Google successfully!",
       "success"
     );
     navigateTo("home");
   } catch (err) {
-    console.warn("Google login fallback:", err);
-    updateAuthUI();
-    navigateTo("home");
+    showToast(err.message || (isAr ? "تعذر تسجيل الدخول عبر Google." : "Google sign-in failed."), "error");
   }
-}
-
-async function handleDemoLogin() {
-  await handleDirectLogin();
-  navigateTo("home");
 }
 
 async function handleSignOut() {
   await ApiClient.signOut();
   State.currentUser = null;
   updateAuthUI();
-  showToast(getLanguage() === "ar" ? "تم تسجيل الخروج." : "Signed out successfully.", "info");
+  showToast(getLanguage() === "ar" ? "تم تسجيل الخروج بنجاح." : "Signed out successfully.", "info");
   navigateTo("home");
 }
 
@@ -2660,7 +2605,7 @@ function updateAuthUI() {
     if (navHistory) navHistory.style.display = "inline-block";
     if (mobileHistory) mobileHistory.style.display = "block";
 
-    const displayName = escapeHtml(State.currentUser.full_name || State.currentUser.email);
+    const displayName = escapeHtml(State.currentUser.full_name || State.currentUser.username || State.currentUser.email);
     const isAdmin = State.currentUser.role === 'admin';
 
     if (authContainer) {
@@ -2696,9 +2641,6 @@ function updateAuthUI() {
             <i data-lucide="log-in" style="width: 14px; height: 14px;"></i>
             <span>${t('nav_signin')}</span>
           </button>
-          <button class="btn btn-outline btn-sm nav-demo-btn" onclick="handleDirectLogin()" title="${isAr ? 'تسجيل الدخول المباشر بحساب تجريبي نشط' : 'Instant Demo Login'}" style="padding: 0.35rem 0.55rem;">
-            <i data-lucide="zap" style="width: 14px; height: 14px;"></i>
-          </button>
         </div>
       `;
     }
@@ -2706,7 +2648,6 @@ function updateAuthUI() {
       mobileAuthContainer.innerHTML = `
         <div style="display: flex; gap: 0.5rem; width: 100%;">
           <button class="btn btn-primary btn-sm" style="flex: 1; justify-content: center;" onclick="navigateTo('login'); toggleMobileMenu();">${t('nav_signin')}</button>
-          <button class="btn btn-outline btn-sm" onclick="handleDirectLogin(); toggleMobileMenu();" title="${isAr ? 'دخول سريع' : 'Demo Login'}"><i data-lucide="zap" style="width: 14px; height: 14px;"></i></button>
         </div>
       `;
     }
@@ -2715,102 +2656,209 @@ function updateAuthUI() {
 }
 
 // -------------------------------------------------------------
-// Authentication Showcase & Tab Controls
+// Separate Auth Page Navigation & Handlers
 // -------------------------------------------------------------
-function switchAuthTab(tab) {
-  const regPanel = document.getElementById("auth-panel-register");
-  const signinPanel = document.getElementById("auth-panel-signin");
-  const regBtn = document.getElementById("tab-btn-register");
-  const signinBtn = document.getElementById("tab-btn-signin");
-  if (!regPanel || !signinPanel) return;
-
-  if (tab === "register") {
-    regPanel.style.display = "block";
-    signinPanel.style.display = "none";
-    if (regBtn) {
-      regBtn.style.background = "var(--color-white)";
-      regBtn.style.color = "var(--color-primary)";
-      regBtn.style.boxShadow = "var(--shadow-sm)";
-    }
-    if (signinBtn) {
-      signinBtn.style.background = "transparent";
-      signinBtn.style.color = "var(--color-text-secondary)";
-      signinBtn.style.boxShadow = "none";
-    }
-  } else {
-    regPanel.style.display = "none";
-    signinPanel.style.display = "block";
-    if (signinBtn) {
-      signinBtn.style.background = "var(--color-white)";
-      signinBtn.style.color = "var(--color-primary)";
-      signinBtn.style.boxShadow = "var(--shadow-sm)";
-    }
-    if (regBtn) {
-      regBtn.style.background = "transparent";
-      regBtn.style.color = "var(--color-text-secondary)";
-      regBtn.style.boxShadow = "none";
-    }
+function openVerifyEmailPage(email, cooldownSeconds = 60) {
+  _pendingVerificationEmail = (email || "").trim().toLowerCase();
+  const displayEl = document.getElementById("verify-display-email");
+  const emailWrap = document.getElementById("verify-email-input-wrap");
+  const emailInput = document.getElementById("verify-input-email");
+  if (displayEl) displayEl.textContent = _pendingVerificationEmail || "";
+  if (emailWrap) emailWrap.style.display = _pendingVerificationEmail ? "none" : "block";
+  if (emailInput && _pendingVerificationEmail) emailInput.value = _pendingVerificationEmail;
+  navigateTo("verify-email");
+  if (cooldownSeconds > 0) {
+    startResendCountdown(cooldownSeconds);
   }
-  if (window.lucide) lucide.createIcons();
 }
 
 async function handleCreateAccount(event) {
   if (event) event.preventDefault();
+  clearAuthMessages();
+
   const nameInput = document.getElementById("reg-input-name");
+  const usernameInput = document.getElementById("reg-input-username");
   const emailInput = document.getElementById("reg-input-email");
   const passwordInput = document.getElementById("reg-input-password");
-  const roleRadio = document.querySelector('input[name="reg-role"]:checked');
+  const confirmInput = document.getElementById("reg-input-confirm-password");
+  const accountTypeRadio = document.querySelector('input[name="reg-account-type"]:checked');
+  const termsCheckbox = document.getElementById("reg-accept-terms");
 
   const fullName = (nameInput ? nameInput.value : "").trim();
-  const email = (emailInput ? emailInput.value : "").trim();
-  const password = (passwordInput ? passwordInput.value : "").trim();
-  const role = roleRadio ? roleRadio.value : "user";
+  const username = (usernameInput ? usernameInput.value : "").trim().toLowerCase();
+  const email = (emailInput ? emailInput.value : "").trim().toLowerCase();
+  const password = passwordInput ? passwordInput.value : "";
+  const confirmPassword = confirmInput ? confirmInput.value : "";
+  const accountType = accountTypeRadio ? accountTypeRadio.value : "patient";
+  const acceptedTerms = Boolean(termsCheckbox && termsCheckbox.checked);
   const isAr = getLanguage() === "ar";
 
-  if (!fullName || !email) {
-    showToast(isAr ? "يرجى إدخال الاسم والبريد الإلكتروني." : "Please enter your name and email.", "warning");
+  if (!fullName || fullName.length < 2) {
+    showAuthBox("reg-error-box", isAr ? "يرجى إدخال الاسم الكامل (حرفان على الأقل)." : "Please enter your full name (at least 2 characters).");
+    return;
+  }
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+    showAuthBox("reg-error-box", isAr ? "اسم المستخدم يجب أن يكون 3-20 حرفاً (أحرف إنجليزية، أرقام، أو _)." : "Username must be 3-20 characters (letters, numbers, or _).");
+    return;
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    showAuthBox("reg-error-box", isAr ? "يرجى إدخال بريد إلكتروني صحيح." : "Please enter a valid email address.");
+    return;
+  }
+  const pwErr = validateStrongPasswordClient(password, isAr);
+  if (pwErr) {
+    showAuthBox("reg-error-box", pwErr);
+    return;
+  }
+  if (password !== confirmPassword) {
+    showAuthBox("reg-error-box", isAr ? "كلمتا المرور غير متطابقتين." : "Passwords do not match.");
+    return;
+  }
+  if (!acceptedTerms) {
+    showAuthBox("reg-error-box", isAr ? "يجب الموافقة على شروط الاستخدام وسياسة الخصوصية." : "You must accept the Terms and Conditions.");
     return;
   }
 
+  setAuthButtonLoading("reg-submit-btn", true);
   try {
-    const payload = {
-      email,
+    const res = await ApiClient.register({
       full_name: fullName,
-      role,
-      password: password || undefined,
+      username,
+      email,
+      password,
+      confirm_password: confirmPassword,
+      account_type: accountType,
+      accepted_terms: acceptedTerms,
       preferred_language: getLanguage()
-    };
-    let data = await ApiClient.loginLocal(payload);
-    if (data && data.user) {
-      State.currentUser = data.user;
-    }
-    sessionStorage.removeItem("dawaai_guest_mode");
-    updateAuthUI();
-    showToast(
-      isAr ? `مرحباً بك يا ${fullName}! تم إنشاء حسابك وحفظ بياناتك بنجاح.` : `Welcome ${fullName}! Your account has been created.`,
-      "success"
+    });
+    openVerifyEmailPage(email, res.resend_cooldown_seconds || 60);
+    showAuthBox(
+      "verify-info-box",
+      isAr
+        ? `تم إرسال رمز التحقق المكون من 6 أرقام إلى ${email}. ينتهي خلال 10 دقائق.`
+        : (res.message || `A 6-digit verification code was sent to ${email}.`)
     );
-    navigateTo("home");
+    showToast(isAr ? "تم إرسال رمز التحقق إلى بريدك الإلكتروني." : "Verification code sent to your email.", "success");
   } catch (err) {
-    console.error("Account creation error:", err);
-    const mockUser = {
-      id: "usr_" + Math.random().toString(36).substr(2, 9),
-      email,
-      full_name: fullName,
-      role,
-      has_completed_onboarding: true,
-      created_at: new Date().toISOString()
-    };
-    localStorage.setItem("dawaai_token", "jwt_" + Date.now());
-    localStorage.setItem("dawaai_user", JSON.stringify(mockUser));
-    State.currentUser = mockUser;
-    sessionStorage.removeItem("dawaai_guest_mode");
-    updateAuthUI();
-    showToast(
-      isAr ? `مرحباً بك يا ${fullName}! تم إنشاء حسابك بنجاح.` : `Welcome ${fullName}! Your account has been created.`,
-      "success"
-    );
-    navigateTo("home");
+    showAuthBox("reg-error-box", err.message || (isAr ? "تعذر إنشاء الحساب." : "Registration failed."));
+  } finally {
+    setAuthButtonLoading("reg-submit-btn", false);
+  }
+}
+
+async function handleVerifyEmail(event) {
+  if (event) event.preventDefault();
+  clearAuthMessages();
+  const otpInput = document.getElementById("verify-input-otp");
+  const emailInput = document.getElementById("verify-input-email");
+  const email = (_pendingVerificationEmail || (emailInput ? emailInput.value : "")).trim().toLowerCase();
+  const otp = (otpInput ? otpInput.value : "").trim();
+  const isAr = getLanguage() === "ar";
+
+  if (!email) {
+    showAuthBox("verify-error-box", isAr ? "يرجى إدخال البريد الإلكتروني." : "Email address is required.");
+    return;
+  }
+  if (!/^\d{6}$/.test(otp)) {
+    showAuthBox("verify-error-box", isAr ? "يرجى إدخال رمز تحقق صحيح مكون من 6 أرقام." : "Please enter a valid 6-digit verification code.");
+    return;
+  }
+
+  setAuthButtonLoading("verify-submit-btn", true);
+  try {
+    const res = await ApiClient.verifyEmail(email, otp);
+    if (res && res.user) {
+      State.currentUser = res.user;
+      sessionStorage.removeItem("dawaai_guest_mode");
+      updateAuthUI();
+      showToast(isAr ? "تم تفعيل حسابك وتسجيل دخولك بنجاح!" : "Account verified and signed in!", "success");
+      navigateTo("home");
+    } else {
+      showToast(isAr ? "تم تفعيل بريدك الإلكتروني! يمكنك الآن تسجيل الدخول." : "Email verified! You can now sign in.", "success");
+      navigateTo("login");
+    }
+  } catch (err) {
+    showAuthBox("verify-error-box", err.message || (isAr ? "رمز التحقق غير صالح أو منتهي الصلاحية." : "Invalid or expired verification code."));
+  } finally {
+    setAuthButtonLoading("verify-submit-btn", false);
+  }
+}
+
+async function handleResendVerification() {
+  clearAuthMessages();
+  const isAr = getLanguage() === "ar";
+  const email = _pendingVerificationEmail || (document.getElementById("verify-input-email")?.value || "").trim().toLowerCase();
+  if (!email) {
+    showAuthBox("verify-error-box", isAr ? "يرجى إدخال البريد الإلكتروني أولاً." : "Please enter your email address first.");
+    return;
+  }
+  try {
+    const res = await ApiClient.resendVerification(email);
+    showAuthBox("verify-info-box", res.message || (isAr ? "تم إرسال رمز تحقق جديد." : "New verification code sent."));
+    startResendCountdown(res.resend_cooldown_seconds || 60);
+  } catch (err) {
+    showAuthBox("verify-error-box", err.message || (isAr ? "تعذر إعادة الإرسال." : "Failed to resend verification code."));
+  }
+}
+
+async function handleForgotPassword(event) {
+  if (event) event.preventDefault();
+  clearAuthMessages();
+  const emailInput = document.getElementById("forgot-input-email");
+  const email = (emailInput ? emailInput.value : "").trim();
+  const isAr = getLanguage() === "ar";
+
+  if (!email) {
+    showAuthBox("forgot-error-box", isAr ? "يرجى إدخال البريد الإلكتروني." : "Please enter your email address.");
+    return;
+  }
+
+  setAuthButtonLoading("forgot-submit-btn", true);
+  try {
+    const res = await ApiClient.forgotPassword(email);
+    showAuthBox("forgot-info-box", isAr ? "إذا كان البريد مسجلاً لدينا، تم إرسال رابط ورمز الاستعادة إلى بريدك." : res.message);
+  } catch (err) {
+    showAuthBox("forgot-error-box", err.message || (isAr ? "حدث خطأ أثناء إرسال الطلب." : "Failed to send reset email."));
+  } finally {
+    setAuthButtonLoading("forgot-submit-btn", false);
+  }
+}
+
+async function handleResetPassword(event) {
+  if (event) event.preventDefault();
+  clearAuthMessages();
+  const token = (document.getElementById("reset-input-token")?.value || "").trim();
+  const newPassword = document.getElementById("reset-input-password")?.value || "";
+  const confirmPassword = document.getElementById("reset-input-confirm")?.value || "";
+  const isAr = getLanguage() === "ar";
+
+  if (!token) {
+    showAuthBox("reset-error-box", isAr ? "يرجى إدخال رمز الاستعادة." : "Please enter the reset token.");
+    return;
+  }
+  const pwErr = validateStrongPasswordClient(newPassword, isAr);
+  if (pwErr) {
+    showAuthBox("reset-error-box", pwErr);
+    return;
+  }
+  if (newPassword !== confirmPassword) {
+    showAuthBox("reset-error-box", isAr ? "كلمتا المرور غير متطابقتين." : "Passwords do not match.");
+    return;
+  }
+
+  setAuthButtonLoading("reset-submit-btn", true);
+  try {
+    await ApiClient.resetPassword({
+      token,
+      new_password: newPassword,
+      confirm_password: confirmPassword
+    });
+    showToast(isAr ? "تم تحديث كلمة المرور بنجاح! سجّل دخولك الآن." : "Password reset successfully! Please sign in.", "success");
+    navigateTo("login");
+  } catch (err) {
+    showAuthBox("reset-error-box", err.message || (isAr ? "تعذر إعادة تعيين كلمة المرور." : "Password reset failed."));
+  } finally {
+    setAuthButtonLoading("reset-submit-btn", false);
   }
 }
 
@@ -3869,16 +3917,40 @@ function openBenefitWalkthrough(benefitNum) {
 }
 
 // Initialization on DOM Ready
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
+  // Handle Google OAuth callback session hydration (via HttpOnly cookie)
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get("oauth") === "success") {
+    try {
+      const user = await ApiClient.getMyProfile();
+      if (user) {
+        ApiClient.setCurrentUser(user, true);
+        State.currentUser = user;
+        sessionStorage.removeItem("dawaai_guest_mode");
+        showToast(getLanguage() === "ar" ? "تم تسجيل الدخول عبر Google بنجاح!" : "Signed in with Google successfully!", "success");
+      }
+    } catch (_) {}
+    window.history.replaceState({}, "", "/");
+  } else if (urlParams.get("oauth_error")) {
+    showToast("Google OAuth error: " + urlParams.get("oauth_error"), "error");
+    window.history.replaceState({}, "", "/login");
+  }
+
+  // Pre-fill reset token if present in URL
+  const resetTokenParam = urlParams.get("token");
+  if (resetTokenParam) {
+    const resetInput = document.getElementById("reset-input-token");
+    if (resetInput) resetInput.value = resetTokenParam;
+  }
+
   // Sync state and UI
   updateAuthUI();
 
   // Handle URL navigation
   const path = window.location.pathname.startsWith("/") ? window.location.pathname.substring(1) : window.location.pathname;
 
-  // Auth-Gate: When user opens the site, display the dedicated login/register showcase first
-  // unless user has an active session, clicked continue as guest, or navigated directly to legal/about.
-  const publicExempt = ["privacy", "terms", "about"];
+  // Auth-Gate: When user opens the site, display login/auth pages unless signed in or guest
+  const publicExempt = ["privacy", "terms", "about", "login", "register", "verify-email", "forgot-password", "reset-password"];
   const isGuestBypass = sessionStorage.getItem("dawaai_guest_mode") === "true";
 
   if (!State.currentUser && !isGuestBypass && !publicExempt.includes(path)) {

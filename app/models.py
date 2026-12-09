@@ -6,9 +6,20 @@ from pydantic import BaseModel, Field, EmailStr, model_validator
 from datetime import datetime
 
 # --- Auth & User Schemas ---
+class RegisterRequest(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=100, description="User's full name")
+    username: str = Field(..., min_length=3, max_length=20, description="Unique username (3-20 chars)")
+    email: EmailStr = Field(..., description="Valid email address")
+    password: str = Field(..., min_length=8, max_length=128, description="Strong password")
+    confirm_password: str = Field(..., min_length=8, max_length=128, description="Confirm password")
+    account_type: str = Field("patient", pattern="^(patient|doctor|pharmacist)$", description="Account type")
+    accepted_terms: bool = Field(..., description="Must accept Terms and Conditions")
+    preferred_language: Optional[str] = "ar"
+
 class GoogleAuthRequest(BaseModel):
     id_token: str
     preferred_language: Optional[str] = "ar"
+    remember_me: bool = False
 
 class DemoAuthRequest(BaseModel):
     email: EmailStr
@@ -17,25 +28,55 @@ class DemoAuthRequest(BaseModel):
     preferred_language: Optional[str] = "ar"
 
 class LocalLoginRequest(BaseModel):
-    email: Optional[str] = Field("demo.patient@dawaai.local", description="User email address")
-    password: Optional[str] = Field(None, description="Optional password for local auth")
-    full_name: Optional[str] = Field(None, description="Optional user display name")
-    role: Optional[str] = Field("user", description="User role (user, admin)")
+    identifier: Optional[str] = Field(None, description="Username or email address")
+    email: Optional[str] = Field(None, description="Alias for email address")
+    username: Optional[str] = Field(None, description="Alias for username")
+    password: str = Field(..., min_length=1, description="Account password")
+    remember_me: bool = False
     preferred_language: Optional[str] = "ar"
+
+class VerifyEmailRequest(BaseModel):
+    email: EmailStr = Field(..., description="Email address being verified")
+    otp: str = Field(..., min_length=6, max_length=6, pattern=r"^\d{6}$", description="6-digit OTP code")
+
+class ResendVerificationRequest(BaseModel):
+    email: EmailStr = Field(..., description="Email address to resend verification OTP to")
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr = Field(..., description="Account email address")
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(..., min_length=10, description="Password reset token")
+    new_password: str = Field(..., min_length=8, max_length=128, description="New strong password")
+    confirm_password: str = Field(..., min_length=8, max_length=128, description="Confirm new password")
 
 class UserResponse(BaseModel):
     id: str
+    username: Optional[str] = None
     email: str
     full_name: str
     picture_url: Optional[str] = None
     preferred_language: str
     role: str
+    account_type: str = "patient"
+    professional_verification_status: str = "none"
+    email_verified: bool = False
+    is_email_verified: bool = False
+    account_status: str = "active"
     has_completed_onboarding: bool
     created_at: str
+
+class RegisterResponse(BaseModel):
+    message: str
+    email: str
+    requires_email_verification: bool = True
+    resend_cooldown_seconds: int = 60
+    user: UserResponse
 
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    expires_in: Optional[int] = None
     user: UserResponse
 
 class OnboardingUpdateRequest(BaseModel):

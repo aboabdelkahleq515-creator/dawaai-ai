@@ -65,9 +65,25 @@ class Settings(BaseModel):
     JWT_SECRET: str = os.getenv("JWT_SECRET", "dawaai-super-secret-jwt-key-2026-production-teal")
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
-    
+    APP_BASE_URL: str = os.getenv("APP_BASE_URL", "")
+
     # Google OAuth
     GOOGLE_CLIENT_ID: str = os.getenv("GOOGLE_CLIENT_ID", "")
+    GOOGLE_CLIENT_SECRET: str = os.getenv("GOOGLE_CLIENT_SECRET", "")
+    GOOGLE_REDIRECT_URI: str = os.getenv("GOOGLE_REDIRECT_URI", "")
+
+    # SMTP Email Delivery
+    SMTP_HOST: str = os.getenv("SMTP_HOST", "")
+    SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
+    SMTP_USERNAME: str = os.getenv("SMTP_USERNAME", os.getenv("SMTP_USER", ""))
+    SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "")
+    EMAIL_FROM: str = os.getenv("EMAIL_FROM", os.getenv("SMTP_FROM", ""))
+
+    # Persistent External Auth Database (PostgreSQL URL for Vercel serverless)
+    AUTH_DATABASE_URL: str = os.getenv(
+        "AUTH_DATABASE_URL",
+        os.getenv("POSTGRES_URL", "")
+    )
     
     # Gemini AI API Configuration
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")

@@ -1080,104 +1080,60 @@
             </div>
           </div>
 
-          <!-- Right Column: Registration & Login Card -->
+          <!-- Right Column: Dedicated Login Card -->
           <div class="login-auth-card">
-            
-            <!-- Auth Tab Switcher -->
-            <div style="display: flex; background: var(--color-bg-light); border-radius: var(--radius-lg); padding: 0.35rem; margin-bottom: 1.75rem; border: 1px solid var(--color-border);">
-              <button type="button" id="tab-btn-register" class="btn btn-sm" onclick="switchAuthTab('register')" style="flex: 1; border-radius: var(--radius-md); font-weight: 700; background: var(--color-white); color: var(--color-primary); box-shadow: var(--shadow-sm);">
-                <i data-lucide="user-plus" style="width: 16px; height: 16px; margin-inline-end: 0.35rem;"></i>
-                <span data-i18n="auth_tab_register">إنشاء حساب جديد</span>
-              </button>
-              <button type="button" id="tab-btn-signin" class="btn btn-sm" onclick="switchAuthTab('signin')" style="flex: 1; border-radius: var(--radius-md); font-weight: 600; color: var(--color-text-secondary); background: transparent;">
-                <i data-lucide="log-in" style="width: 16px; height: 16px; margin-inline-end: 0.35rem;"></i>
-                <span data-i18n="auth_tab_signin">تسجيل الدخول</span>
-              </button>
+            <div style="margin-bottom: 1.25rem;">
+              <h3 style="font-size: 1.5rem; font-weight: 800; color: var(--color-primary-dark); margin-bottom: 0.35rem;" data-i18n="signin_title">مرحباً بعودتك</h3>
+              <p style="font-size: 0.9rem; color: var(--color-text-secondary);" data-i18n="signin_subtitle">سجّل دخولك لمتابعة سجل أدويتك واستشاراتك السابقة.</p>
             </div>
 
-            <!-- TAB 1: REGISTER FORM -->
-            <div id="auth-panel-register">
-              <div style="margin-bottom: 1.25rem;">
-                <h3 style="font-size: 1.45rem; font-weight: 800; color: var(--color-primary-dark); margin-bottom: 0.35rem;" data-i18n="register_title">أنشئ حسابك الطبي الآن</h3>
-                <p style="font-size: 0.9rem; color: var(--color-text-secondary);" data-i18n="register_subtitle">احفظ سجل أدويتك وبحوثاتك واستشاراتك الطبية لمتابعتها في أي وقت.</p>
+            <form onsubmit="handleEmailPasswordLogin(event)" novalidate style="display: flex; flex-direction: column; gap: 0.9rem; margin-bottom: 1.1rem;">
+              <div>
+                <label for="login-input-identifier" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; color: var(--color-text-main);" data-i18n="login_identifier_label">اسم المستخدم أو البريد الإلكتروني</label>
+                <input type="text" id="login-input-identifier" class="form-input" style="width: 100%;" placeholder="username / name@example.com" autocomplete="username" required>
+              </div>
+              <div>
+                <label for="login-input-password" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; color: var(--color-text-main);" data-i18n="login_password_label">كلمة المرور</label>
+                <div class="password-input-wrap">
+                  <input type="password" id="login-input-password" class="form-input" placeholder="••••••••" autocomplete="current-password" required>
+                  <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('login-input-password', this)" aria-label="Toggle password visibility">
+                    <i data-lucide="eye" style="width: 17px; height: 17px;"></i>
+                  </button>
+                </div>
               </div>
 
-              <form onsubmit="handleCreateAccount(event)" style="display: flex; flex-direction: column; gap: 0.9rem; margin-bottom: 1.25rem;">
-                <div>
-                  <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--color-text-main);" data-i18n="register_name_label">الاسم الكامل</label>
-                  <input type="text" id="reg-input-name" class="form-input" style="width: 100%;" placeholder="مثال: أحمد محمد أو د. محمود علي" required>
-                </div>
-                <div>
-                  <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--color-text-main);" data-i18n="register_email_label">البريد الإلكتروني</label>
-                  <input type="email" id="reg-input-email" class="form-input" style="width: 100%;" placeholder="name@example.com" required>
-                </div>
-                <div>
-                  <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--color-text-main);" data-i18n="register_password_label">كلمة المرور (اختياري)</label>
-                  <input type="password" id="reg-input-password" class="form-input" style="width: 100%;" placeholder="••••••••">
-                </div>
-                <div>
-                  <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--color-text-main);" data-i18n="register_role_label">نوع الحساب</label>
-                  <div style="display: flex; gap: 0.5rem;">
-                    <label style="flex: 1; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 0.5rem; text-align: center; cursor: pointer; font-size: 0.85rem; font-weight: 600; background: #EEF2FF; color: #1E40AF;">
-                      <input type="radio" name="reg-role" value="user" checked style="margin-inline-end: 0.35rem;">
-                      <span data-i18n="role_patient">مريض / مستخدم</span>
-                    </label>
-                    <label style="flex: 1; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 0.5rem; text-align: center; cursor: pointer; font-size: 0.85rem; font-weight: 600; background: var(--color-bg-light); color: var(--color-text-main);">
-                      <input type="radio" name="reg-role" value="admin" style="margin-inline-end: 0.35rem;">
-                      <span data-i18n="role_doctor">طبيب / صيدلي</span>
-                    </label>
-                  </div>
-                </div>
-
-                <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; justify-content: center; margin-top: 0.5rem; font-weight: 700; box-shadow: var(--shadow-md);">
-                  <i data-lucide="user-check" style="width: 18px; height: 18px;"></i>
-                  <span data-i18n="register_submit_btn">✨ إنشاء حسابي والدخول للمنصة</span>
-                </button>
-              </form>
-            </div>
-
-            <!-- TAB 2: SIGNIN FORM -->
-            <div id="auth-panel-signin" style="display: none;">
-              <div style="margin-bottom: 1.25rem;">
-                <h3 style="font-size: 1.45rem; font-weight: 800; color: var(--color-primary-dark); margin-bottom: 0.35rem;" data-i18n="signin_title">مرحباً بعودتك</h3>
-                <p style="font-size: 0.9rem; color: var(--color-text-secondary);" data-i18n="signin_subtitle">سجّل دخولك لمتابعة سجل أدويتك واستشاراتك السابقة.</p>
+              <div class="auth-row-between">
+                <label class="auth-remember-label">
+                  <input type="checkbox" id="login-remember-me" checked>
+                  <span data-i18n="login_remember_me">تذكرني</span>
+                </label>
+                <button type="button" class="auth-link-btn" onclick="navigateTo('forgot-password')" data-i18n="login_forgot_password">نسيت كلمة المرور؟</button>
               </div>
 
-              <form onsubmit="handleEmailPasswordLogin(event)" style="display: flex; flex-direction: column; gap: 0.9rem; margin-bottom: 1.25rem;">
-                <div>
-                  <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--color-text-main);" data-i18n="login_email_label">البريد الإلكتروني</label>
-                  <input type="email" id="login-input-email" value="demo.patient@dawaai.local" class="form-input" style="width: 100%;" required>
-                </div>
-                <div>
-                  <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--color-text-main);" data-i18n="login_password_label">كلمة المرور</label>
-                  <input type="password" id="login-input-password" value="dawaai2026" class="form-input" style="width: 100%;">
-                </div>
+              <div id="login-error-box" class="auth-error-banner" style="display: none;" role="alert"></div>
 
-                <button type="submit" class="btn btn-primary btn-lg" style="width: 100%; justify-content: center; margin-top: 0.5rem; font-weight: 700;">
-                  <i data-lucide="log-in" style="width: 18px; height: 18px;"></i>
-                  <span data-i18n="login_submit_btn">تسجيل الدخول</span>
-                </button>
-              </form>
-            </div>
+              <button type="submit" id="login-submit-btn" class="btn btn-primary btn-lg" style="width: 100%; justify-content: center; margin-top: 0.35rem; font-weight: 700;">
+                <i data-lucide="log-in" style="width: 18px; height: 18px;"></i>
+                <span data-i18n="login_submit_btn">تسجيل الدخول</span>
+              </button>
+            </form>
 
-            <!-- Quick One-Click Options Divider -->
+            <!-- Divider -->
             <div style="display: flex; align-items: center; gap: 0.75rem; margin: 1rem 0; color: var(--color-text-secondary); font-size: 0.8rem;">
               <div style="flex: 1; height: 1px; background: var(--color-border);"></div>
-              <span data-i18n="auth_or">أو خيارات سريعة</span>
+              <span data-i18n="auth_or">أو</span>
               <div style="flex: 1; height: 1px; background: var(--color-border);"></div>
             </div>
 
-            <!-- One-Click Instant Demo Access -->
-            <button type="button" class="btn btn-outline" style="width: 100%; margin-bottom: 0.65rem; justify-content: center; border-color: var(--color-primary-blue); color: var(--color-primary-blue); font-weight: 700; background: #F0F7FF;" onclick="handleInstantLogin()">
-              <i data-lucide="zap" style="width: 18px; height: 18px; color: #2563EB;"></i>
-              <span data-i18n="login_instant_demo">⚡ تجربة فورية بحساب مريض تجريبي</span>
-            </button>
-
-            <!-- Google Sign-in Mock/Live -->
-            <button type="button" class="btn btn-outline" style="width: 100%; margin-bottom: 1.25rem; justify-content: center;" onclick="handleMockGoogleLogin()">
+            <!-- Google OAuth 2.0 Sign-In -->
+            <button type="button" id="google-oauth-btn" class="btn btn-outline" style="width: 100%; margin-bottom: 1rem; justify-content: center;" onclick="handleGoogleOAuthLogin()">
               <svg width="18" height="18" viewBox="0 0 24 24" style="margin-inline-end: 0.5rem;"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
               <span data-i18n="login_google_btn">المتابعة باستخدام Google</span>
             </button>
+
+            <div style="text-align: center; margin-bottom: 1rem;">
+              <button type="button" class="auth-link-btn" onclick="navigateTo('register')" data-i18n="auth_no_account">ليس لديك حساب؟ أنشئ حساباً جديداً</button>
+            </div>
 
             <!-- Guest Bypass Link -->
             <div style="text-align: center; border-top: 1px solid var(--color-border); padding-top: 1rem;">
@@ -1185,9 +1141,229 @@
                 تخطي والمتابعة كزائر دون تسجيل ←
               </a>
             </div>
-
           </div>
 
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW B: DEDICATED REGISTRATION PAGE ==================== -->
+    <div id="panel-register" class="view-panel" style="display: none; padding: 3rem 0;">
+      <div class="container">
+        <div class="auth-single-page-wrap">
+          <div class="login-auth-card">
+            <div style="margin-bottom: 1.25rem;">
+              <h2 style="font-size: 1.55rem; font-weight: 800; color: var(--color-primary-dark); margin-bottom: 0.35rem;" data-i18n="register_title">أنشئ حسابك الطبي الآن</h2>
+              <p style="font-size: 0.9rem; color: var(--color-text-secondary);" data-i18n="register_subtitle">احفظ سجل أدويتك وبحوثاتك واستشاراتك الطبية لمتابعتها في أي وقت.</p>
+            </div>
+
+            <form onsubmit="handleCreateAccount(event)" novalidate style="display: flex; flex-direction: column; gap: 0.9rem;">
+              <div>
+                <label for="reg-input-name" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; color: var(--color-text-main);" data-i18n="register_name_label">الاسم الكامل</label>
+                <input type="text" id="reg-input-name" class="form-input" style="width: 100%;" placeholder="مثال: أحمد محمد" autocomplete="name" required>
+              </div>
+              <div>
+                <label for="reg-input-username" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; color: var(--color-text-main);" data-i18n="register_username_label">اسم المستخدم</label>
+                <input type="text" id="reg-input-username" class="form-input" style="width: 100%;" placeholder="ahmed_m" autocomplete="username" minlength="3" maxlength="20" required>
+                <span class="auth-field-hint" data-i18n="register_username_hint">3 إلى 20 حرفاً (أحرف إنجليزية، أرقام، أو _)</span>
+              </div>
+              <div>
+                <label for="reg-input-email" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; color: var(--color-text-main);" data-i18n="register_email_label">البريد الإلكتروني</label>
+                <input type="email" id="reg-input-email" class="form-input" style="width: 100%;" placeholder="name@example.com" autocomplete="email" required>
+              </div>
+              <div>
+                <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--color-text-main);" data-i18n="register_account_type_label">نوع الحساب</label>
+                <div class="account-type-grid">
+                  <label class="account-type-card">
+                    <input type="radio" name="reg-account-type" value="patient" checked>
+                    <span data-i18n="account_type_patient">مريض / مستخدم</span>
+                  </label>
+                  <label class="account-type-card">
+                    <input type="radio" name="reg-account-type" value="doctor">
+                    <span data-i18n="account_type_doctor">طبيب</span>
+                  </label>
+                  <label class="account-type-card">
+                    <input type="radio" name="reg-account-type" value="pharmacist">
+                    <span data-i18n="account_type_pharmacist">صيدلي</span>
+                  </label>
+                </div>
+                <span class="auth-field-hint" data-i18n="register_prof_note">حسابات الأطباء والصيادلة تخضع للتحقق المهني قبل تفعيل الصلاحيات المهنية الموثقة.</span>
+              </div>
+              <div>
+                <label for="reg-input-password" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; color: var(--color-text-main);" data-i18n="register_password_label">كلمة المرور</label>
+                <div class="password-input-wrap">
+                  <input type="password" id="reg-input-password" class="form-input" placeholder="••••••••" autocomplete="new-password" oninput="updatePasswordStrengthUI(this.value, 'reg')" required>
+                  <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('reg-input-password', this)" aria-label="Toggle password visibility">
+                    <i data-lucide="eye" style="width: 17px; height: 17px;"></i>
+                  </button>
+                </div>
+                <div class="pw-strength-wrap">
+                  <div class="pw-strength-track"><div id="reg-pw-strength-fill" class="pw-strength-fill"></div></div>
+                  <div class="pw-checklist">
+                    <span id="reg-rule-len" class="pw-checklist-item">• <span data-i18n="pw_rule_len">8 أحرف على الأقل</span></span>
+                    <span id="reg-rule-upper" class="pw-checklist-item">• <span data-i18n="pw_rule_upper">حرف كبير (A-Z)</span></span>
+                    <span id="reg-rule-lower" class="pw-checklist-item">• <span data-i18n="pw_rule_lower">حرف صغير (a-z)</span></span>
+                    <span id="reg-rule-num" class="pw-checklist-item">• <span data-i18n="pw_rule_num">رقم (0-9)</span></span>
+                    <span id="reg-rule-special" class="pw-checklist-item">• <span data-i18n="pw_rule_special">رمز خاص (!@#$...)</span></span>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <label for="reg-input-confirm-password" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; color: var(--color-text-main);" data-i18n="register_confirm_password_label">تأكيد كلمة المرور</label>
+                <div class="password-input-wrap">
+                  <input type="password" id="reg-input-confirm-password" class="form-input" placeholder="••••••••" autocomplete="new-password" required>
+                  <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('reg-input-confirm-password', this)" aria-label="Toggle confirm password visibility">
+                    <i data-lucide="eye" style="width: 17px; height: 17px;"></i>
+                  </button>
+                </div>
+              </div>
+              <label class="auth-remember-label" style="font-size: 0.84rem; align-items: flex-start;">
+                <input type="checkbox" id="reg-accept-terms" required style="margin-top: 0.2rem;">
+                <span data-i18n="register_terms_label">أوافق على شروط الاستخدام وسياسة الخصوصية لمنصة دوائي</span>
+              </label>
+
+              <div id="reg-error-box" class="auth-error-banner" style="display: none;" role="alert"></div>
+
+              <button type="submit" id="reg-submit-btn" class="btn btn-primary btn-lg" style="width: 100%; justify-content: center; margin-top: 0.25rem; font-weight: 700; box-shadow: var(--shadow-md);">
+                <i data-lucide="user-check" style="width: 18px; height: 18px;"></i>
+                <span data-i18n="register_submit_btn">✨ إنشاء الحساب وإرسال رمز التحقق</span>
+              </button>
+            </form>
+
+            <div style="text-align: center; margin-top: 1.15rem; padding-top: 1rem; border-top: 1px solid var(--color-border);">
+              <button type="button" class="auth-link-btn" onclick="navigateTo('login')" data-i18n="auth_have_account">لديك حساب بالفعل؟ سجّل الدخول</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW C: DEDICATED EMAIL VERIFICATION PAGE ==================== -->
+    <div id="panel-verify-email" class="view-panel" style="display: none; padding: 3rem 0;">
+      <div class="container">
+        <div class="auth-single-page-wrap">
+          <div class="login-auth-card">
+            <div style="margin-bottom: 1.15rem;">
+              <h2 style="font-size: 1.5rem; font-weight: 800; color: var(--color-primary-dark); margin-bottom: 0.35rem;" data-i18n="verify_email_title">تفعيل البريد الإلكتروني</h2>
+              <p style="font-size: 0.9rem; color: var(--color-text-secondary); margin-bottom: 0.5rem;" data-i18n="verify_email_subtitle">أدخل رمز التحقق المكون من 6 أرقام المرسل إلى بريدك الإلكتروني:</p>
+              <div id="verify-display-email" style="font-weight: 700; color: var(--color-primary); font-size: 0.95rem; word-break: break-all;"></div>
+            </div>
+
+            <div id="verify-info-box" class="auth-info-banner" style="display: none; margin-bottom: 0.85rem;"></div>
+            <div id="verify-error-box" class="auth-error-banner" style="display: none; margin-bottom: 0.85rem;" role="alert"></div>
+
+            <form onsubmit="handleVerifyEmail(event)" novalidate style="display: flex; flex-direction: column; gap: 0.9rem; margin-bottom: 1rem;">
+              <div id="verify-email-input-wrap" style="display: none;">
+                <label for="verify-input-email" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem;" data-i18n="register_email_label">البريد الإلكتروني</label>
+                <input type="email" id="verify-input-email" class="form-input" style="width: 100%;" placeholder="name@example.com">
+              </div>
+              <div>
+                <label for="verify-input-otp" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; color: var(--color-text-main);" data-i18n="verify_otp_label">رمز التحقق (6 أرقام)</label>
+                <input type="text" id="verify-input-otp" class="form-input otp-code-input" style="width: 100%;" inputmode="numeric" maxlength="6" pattern="\d{6}" placeholder="000000" required>
+              </div>
+              <button type="submit" id="verify-submit-btn" class="btn btn-primary btn-lg" style="width: 100%; justify-content: center; font-weight: 700;">
+                <span data-i18n="verify_email_btn">تفعيل الحساب والمتابعة</span>
+              </button>
+            </form>
+
+            <div class="auth-row-between" style="padding-top: 0.75rem; border-top: 1px solid var(--color-border);">
+              <button type="button" id="resend-otp-btn" class="auth-link-btn" onclick="handleResendVerification()">
+                <span data-i18n="resend_verification_btn">إعادة إرسال الرمز</span>
+                <span id="resend-countdown-label"></span>
+              </button>
+              <button type="button" class="auth-link-btn" onclick="navigateTo('login')" data-i18n="back_to_signin">العودة لتسجيل الدخول</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW D: DEDICATED FORGOT PASSWORD PAGE ==================== -->
+    <div id="panel-forgot-password" class="view-panel" style="display: none; padding: 3rem 0;">
+      <div class="container">
+        <div class="auth-single-page-wrap">
+          <div class="login-auth-card">
+            <div style="margin-bottom: 1.15rem;">
+              <h2 style="font-size: 1.5rem; font-weight: 800; color: var(--color-primary-dark); margin-bottom: 0.35rem;" data-i18n="forgot_password_title">نسيت كلمة المرور؟</h2>
+              <p style="font-size: 0.9rem; color: var(--color-text-secondary);" data-i18n="forgot_password_subtitle">أدخل بريدك الإلكتروني وسنرسل لك رابطاً ورمزاً لإعادة تعيين كلمة المرور.</p>
+            </div>
+
+            <div id="forgot-info-box" class="auth-info-banner" style="display: none; margin-bottom: 0.85rem;"></div>
+            <div id="forgot-error-box" class="auth-error-banner" style="display: none; margin-bottom: 0.85rem;" role="alert"></div>
+
+            <form onsubmit="handleForgotPassword(event)" novalidate style="display: flex; flex-direction: column; gap: 0.9rem; margin-bottom: 1rem;">
+              <div>
+                <label for="forgot-input-email" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; color: var(--color-text-main);" data-i18n="register_email_label">البريد الإلكتروني</label>
+                <input type="email" id="forgot-input-email" class="form-input" style="width: 100%;" placeholder="name@example.com" autocomplete="email" required>
+              </div>
+              <button type="submit" id="forgot-submit-btn" class="btn btn-primary btn-lg" style="width: 100%; justify-content: center; font-weight: 700;">
+                <span data-i18n="forgot_submit_btn">إرسال رابط الاستعادة</span>
+              </button>
+            </form>
+
+            <div style="display: flex; flex-direction: column; gap: 0.5rem; align-items: center; padding-top: 0.75rem; border-top: 1px solid var(--color-border);">
+              <button type="button" class="auth-link-btn" onclick="navigateTo('reset-password')" data-i18n="forgot_have_token">لديك رمز استعادة بالفعل؟ انتقل لتعيين كلمة المرور</button>
+              <button type="button" class="auth-link-btn" onclick="navigateTo('login')" data-i18n="back_to_signin">العودة لتسجيل الدخول</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW E: DEDICATED RESET PASSWORD PAGE ==================== -->
+    <div id="panel-reset-password" class="view-panel" style="display: none; padding: 3rem 0;">
+      <div class="container">
+        <div class="auth-single-page-wrap">
+          <div class="login-auth-card">
+            <div style="margin-bottom: 1.15rem;">
+              <h2 style="font-size: 1.5rem; font-weight: 800; color: var(--color-primary-dark); margin-bottom: 0.35rem;" data-i18n="reset_password_title">إعادة تعيين كلمة المرور</h2>
+              <p style="font-size: 0.9rem; color: var(--color-text-secondary);" data-i18n="reset_password_subtitle">أدخل رمز الاستعادة وكلمة المرور الجديدة القوية.</p>
+            </div>
+
+            <div id="reset-error-box" class="auth-error-banner" style="display: none; margin-bottom: 0.85rem;" role="alert"></div>
+
+            <form onsubmit="handleResetPassword(event)" novalidate style="display: flex; flex-direction: column; gap: 0.9rem; margin-bottom: 1rem;">
+              <div>
+                <label for="reset-input-token" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; color: var(--color-text-main);" data-i18n="reset_token_label">رمز الاستعادة</label>
+                <input type="text" id="reset-input-token" class="form-input" style="width: 100%;" placeholder="Paste reset token" required>
+              </div>
+              <div>
+                <label for="reset-input-password" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; color: var(--color-text-main);" data-i18n="reset_new_password_label">كلمة المرور الجديدة</label>
+                <div class="password-input-wrap">
+                  <input type="password" id="reset-input-password" class="form-input" placeholder="••••••••" autocomplete="new-password" oninput="updatePasswordStrengthUI(this.value, 'reset')" required>
+                  <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('reset-input-password', this)" aria-label="Toggle new password visibility">
+                    <i data-lucide="eye" style="width: 17px; height: 17px;"></i>
+                  </button>
+                </div>
+                <div class="pw-strength-wrap">
+                  <div class="pw-strength-track"><div id="reset-pw-strength-fill" class="pw-strength-fill"></div></div>
+                  <div class="pw-checklist">
+                    <span id="reset-rule-len" class="pw-checklist-item">• <span data-i18n="pw_rule_len">8 أحرف على الأقل</span></span>
+                    <span id="reset-rule-upper" class="pw-checklist-item">• <span data-i18n="pw_rule_upper">حرف كبير (A-Z)</span></span>
+                    <span id="reset-rule-lower" class="pw-checklist-item">• <span data-i18n="pw_rule_lower">حرف صغير (a-z)</span></span>
+                    <span id="reset-rule-num" class="pw-checklist-item">• <span data-i18n="pw_rule_num">رقم (0-9)</span></span>
+                    <span id="reset-rule-special" class="pw-checklist-item">• <span data-i18n="pw_rule_special">رمز خاص (!@#$...)</span></span>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <label for="reset-input-confirm" style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.3rem; color: var(--color-text-main);" data-i18n="reset_confirm_password_label">تأكيد كلمة المرور الجديدة</label>
+                <div class="password-input-wrap">
+                  <input type="password" id="reset-input-confirm" class="form-input" placeholder="••••••••" autocomplete="new-password" required>
+                  <button type="button" class="password-toggle-btn" onclick="togglePasswordVisibility('reset-input-confirm', this)" aria-label="Toggle confirm new password visibility">
+                    <i data-lucide="eye" style="width: 17px; height: 17px;"></i>
+                  </button>
+                </div>
+              </div>
+              <button type="submit" id="reset-submit-btn" class="btn btn-primary btn-lg" style="width: 100%; justify-content: center; font-weight: 700;">
+                <span data-i18n="reset_submit_btn">حفظ كلمة المرور الجديدة</span>
+              </button>
+            </form>
+
+            <div style="text-align: center; padding-top: 0.75rem; border-top: 1px solid var(--color-border);">
+              <button type="button" class="auth-link-btn" onclick="navigateTo('login')" data-i18n="back_to_signin">العودة لتسجيل الدخول</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -1533,17 +1709,6 @@
   <script src="/static/js/app.js?v=2026.1"></script>
 
   <script>
-    // Safeguard for loginLocal
-    if (typeof ApiClient !== "undefined" && typeof ApiClient.loginLocal !== "function") {
-      ApiClient.loginLocal = async function(p = {}) {
-        if (ApiClient.loginDemo) return ApiClient.loginDemo(p);
-        const u = { id: "usr_mock", email: p.email || "demo.patient@dawaai.local", full_name: "مستخدم دوائي موثق", role: "user", has_completed_onboarding: true };
-        localStorage.setItem("dawaai_token", "mock_token_" + Date.now());
-        localStorage.setItem("dawaai_user", JSON.stringify(u));
-        return { access_token: "mock_token", user: u };
-      };
-    }
-
     function toggleMobileMenu() {
       const drawer = document.getElementById("mobile-menu-drawer");
       if (drawer) {

@@ -116,14 +116,111 @@ def init_db():
         CREATE TABLE IF NOT EXISTS users (
             id TEXT PRIMARY KEY,
             google_id TEXT UNIQUE,
+            username TEXT,
             email TEXT UNIQUE NOT NULL,
+            password_hash TEXT,
             full_name TEXT NOT NULL,
             picture_url TEXT,
             preferred_language TEXT DEFAULT 'ar',
             role TEXT DEFAULT 'user',
+            account_type TEXT DEFAULT 'patient',
+            professional_verification_status TEXT DEFAULT 'none',
+            accepted_terms_at TEXT,
+            email_verified INTEGER DEFAULT 0,
+            is_email_verified INTEGER DEFAULT 0,
+            account_status TEXT DEFAULT 'active',
+            is_active INTEGER DEFAULT 1,
+            verification_token_hash TEXT,
+            verification_expires_at TEXT,
+            verification_attempts INTEGER DEFAULT 0,
+            verification_last_sent_at TEXT,
+            token_version INTEGER DEFAULT 1,
             has_completed_onboarding INTEGER DEFAULT 0,
+            last_login_at TEXT,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
+        );
+        """)
+
+        # Safe non-destructive migration for existing users table
+        cursor.execute("PRAGMA table_info(users);")
+        user_columns = [col[1] for col in cursor.fetchall()]
+        user_migrations = [
+            ("username", "TEXT"),
+            ("password_hash", "TEXT"),
+            ("account_type", "TEXT DEFAULT 'patient'"),
+            ("professional_verification_status", "TEXT DEFAULT 'none'"),
+            ("accepted_terms_at", "TEXT"),
+            ("email_verified", "INTEGER DEFAULT 0"),
+            ("is_email_verified", "INTEGER DEFAULT 0"),
+            ("account_status", "TEXT DEFAULT 'active'"),
+            ("is_active", "INTEGER DEFAULT 1"),
+            ("verification_token_hash", "TEXT"),
+            ("verification_expires_at", "TEXT"),
+            ("verification_attempts", "INTEGER DEFAULT 0"),
+            ("verification_last_sent_at", "TEXT"),
+            ("token_version", "INTEGER DEFAULT 1"),
+            ("last_login_at", "TEXT"),
+        ]
+        for col_name, col_def in user_migrations:
+            if col_name not in user_columns:
+                cursor.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_def};")
+
+        # Preserve existing Google OAuth users as email-verified & active without overwriting other data
+        cursor.execute("""
+            UPDATE users
+            SET email_verified = 1,
+                is_email_verified = 1,
+                account_status = 'active',
+                is_active = 1
+            WHERE google_id IS NOT NULL AND (email_verified IS NULL OR email_verified = 0 OR is_email_verified = 0);
+        """)
+        # Keep email_verified and is_email_verified synchronized for pre-existing migrated rows
+        cursor.execute("""
+            UPDATE users
+            SET email_verified = COALESCE(email_verified, is_email_verified, 0),
+                is_email_verified = COALESCE(is_email_verified, email_verified, 0)
+            WHERE email_verified IS NULL OR is_email_verified IS NULL OR email_verified != is_email_verified;
+        """)
+        cursor.execute("UPDATE users SET account_type = 'patient' WHERE account_type IS NULL;")
+        cursor.execute("UPDATE users SET professional_verification_status = 'none' WHERE professional_verification_status IS NULL;")
+        cursor.execute("UPDATE users SET account_status = 'active' WHERE account_status IS NULL;")
+        cursor.execute("UPDATE users SET is_active = 1 WHERE is_active IS NULL;")
+        cursor.execute("UPDATE users SET token_version = 1 WHERE token_version IS NULL;")
+        cursor.execute("UPDATE users SET verification_attempts = 0 WHERE verification_attempts IS NULL;")
+
+        # Auth security tables: revoked JWTs, verification/reset tokens, and rate limiting
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS revoked_tokens (
+            jti TEXT PRIMARY KEY,
+            user_id TEXT,
+            expires_at TEXT NOT NULL,
+            revoked_at TEXT NOT NULL
+        );
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_revoked_tokens_expires ON revoked_tokens(expires_at);")
+
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS auth_tokens (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            token_hash TEXT UNIQUE NOT NULL,
+            token_type TEXT NOT NULL, -- 'email_verification' | 'password_reset'
+            expires_at TEXT NOT NULL,
+            used_at TEXT,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+        );
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_auth_tokens_hash ON auth_tokens(token_hash);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_auth_tokens_user_type ON auth_tokens(user_id, token_type);")
+
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS auth_rate_limits (
+            rate_key TEXT PRIMARY KEY,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            window_start TEXT NOT NULL,
+            locked_until TEXT
         );
         """)
         
@@ -281,6 +378,8 @@ def init_db():
         # Indexes for fast lookup & aggregation
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_users_google_id ON users(google_id);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_users_email_lower ON users(LOWER(email));")
+        cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username) WHERE username IS NOT NULL;")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_medicines_slug ON medicines(slug);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_medicines_names ON medicines(trade_name_en, trade_name_ar);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_activities_user_event ON user_activities(user_id, event_type, is_successful);")

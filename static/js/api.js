@@ -7,27 +7,34 @@ const API_BASE = "/api";
 
 const ApiClient = {
   getToken() {
-    return localStorage.getItem("dawaai_token");
+    return localStorage.getItem("dawaai_token") || sessionStorage.getItem("dawaai_token");
   },
 
-  setToken(token) {
+  setToken(token, rememberMe = true) {
+    localStorage.removeItem("dawaai_token");
+    sessionStorage.removeItem("dawaai_token");
     if (token) {
-      localStorage.setItem("dawaai_token", token);
-    } else {
-      localStorage.removeItem("dawaai_token");
+      const storage = rememberMe ? localStorage : sessionStorage;
+      storage.setItem("dawaai_token", token);
     }
   },
 
   getCurrentUser() {
-    const raw = localStorage.getItem("dawaai_user");
-    return raw ? JSON.parse(raw) : null;
+    const raw = localStorage.getItem("dawaai_user") || sessionStorage.getItem("dawaai_user");
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch (_) {
+      return null;
+    }
   },
 
-  setCurrentUser(user) {
+  setCurrentUser(user, rememberMe = true) {
+    localStorage.removeItem("dawaai_user");
+    sessionStorage.removeItem("dawaai_user");
     if (user) {
-      localStorage.setItem("dawaai_user", JSON.stringify(user));
-    } else {
-      localStorage.removeItem("dawaai_user");
+      const storage = rememberMe ? localStorage : sessionStorage;
+      storage.setItem("dawaai_user", JSON.stringify(user));
     }
     window.dispatchEvent(new CustomEvent("authChanged", { detail: { user } }));
   },
@@ -46,6 +53,7 @@ const ApiClient = {
 
     try {
       const response = await fetch(`${API_BASE}${endpoint}`, {
+        credentials: "same-origin",
         ...options,
         headers
       });
@@ -89,69 +97,75 @@ const ApiClient = {
   },
 
   // --- Auth APIs ---
-  async loginWithGoogle(idToken, preferredLanguage = "ar") {
-    const data = await this.request("/auth/google", {
-      method: "POST",
-      body: JSON.stringify({ id_token: idToken, preferred_language: preferredLanguage })
-    });
-    this.setToken(data.access_token);
-    this.setCurrentUser(data.user);
-    return data;
-  },
-
-  async loginDemo(payload) {
-    const data = await this.request("/auth/demo-login", {
+  async register(payload) {
+    return this.request("/auth/register", {
       method: "POST",
       body: JSON.stringify(payload)
     });
-    this.setToken(data.access_token);
-    this.setCurrentUser(data.user);
+  },
+
+  async login(payload) {
+    const rememberMe = Boolean(payload.remember_me);
+    const data = await this.request("/auth/login", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    if (data && data.access_token && data.user) {
+      this.setToken(data.access_token, rememberMe);
+      this.setCurrentUser(data.user, rememberMe);
+    }
     return data;
   },
 
-  async loginLocal(payload = {}) {
-    const rawEmail = (payload.email || "").trim() || "demo.patient@dawaai.local";
-    const isAdmin = rawEmail.toLowerCase().includes("admin");
-    const isAr = (payload.preferred_language || "ar") === "ar";
-    const defaultFullName = isAdmin
-      ? (isAr ? "مسؤول النظام السريري" : "Clinical Administrator")
-      : (isAr ? "مستخدم دوائي موثق" : "Verified Dawaa'i Patient");
+  async getAuthConfig() {
+    return this.request("/auth/config");
+  },
 
-    const fallbackUser = {
-      id: isAdmin ? "usr_admin_001" : "user_demo_patient_001",
-      email: rawEmail,
-      full_name: payload.full_name || defaultFullName,
-      picture_url: null,
-      preferred_language: payload.preferred_language || "ar",
-      role: payload.role || (isAdmin ? "admin" : "user"),
-      has_completed_onboarding: true,
-      created_at: new Date().toISOString()
-    };
-
-    const fallbackToken = "mock_jwt_token_" + Date.now();
-
-    try {
-      const data = await this.request("/auth/login", {
-        method: "POST",
-        body: JSON.stringify(payload)
-      });
-      if (data && data.access_token && data.user) {
-        this.setToken(data.access_token);
-        this.setCurrentUser(data.user);
-        return data;
-      }
-    } catch (err) {
-      console.warn("Backend auth offline or cached, activating local session:", err);
+  async verifyEmail(email, otp) {
+    const data = await this.request("/auth/verify-email", {
+      method: "POST",
+      body: JSON.stringify({ email, otp })
+    });
+    if (data && data.access_token && data.user) {
+      this.setToken(data.access_token, true);
+      this.setCurrentUser(data.user, true);
     }
+    return data;
+  },
 
-    // Always guarantee instant success
-    this.setToken(fallbackToken);
-    this.setCurrentUser(fallbackUser);
-    return {
-      access_token: fallbackToken,
-      token_type: "bearer",
-      user: fallbackUser
-    };
+  async resendVerification(email) {
+    return this.request("/auth/resend-verification", {
+      method: "POST",
+      body: JSON.stringify({ email })
+    });
+  },
+
+  async forgotPassword(email) {
+    return this.request("/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email })
+    });
+  },
+
+  async resetPassword(payload) {
+    return this.request("/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+  },
+
+  async loginWithGoogle(idToken, preferredLanguage = "ar", rememberMe = true) {
+    const data = await this.request("/auth/google", {
+      method: "POST",
+      body: JSON.stringify({
+        id_token: idToken,
+        preferred_language: preferredLanguage,
+        remember_me: rememberMe
+      })
+    });
+    this.setToken(data.access_token, rememberMe);
+    this.setCurrentUser(data.user, rememberMe);
+    return data;
   },
 
   async getMyProfile() {

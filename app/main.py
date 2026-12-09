@@ -88,6 +88,10 @@ async def serve_index():
     return JSONResponse({"message": "Dawaa'i AI API is operational. Static frontend is initializing."})
 
 @app.get("/login")
+@app.get("/register")
+@app.get("/verify-email")
+@app.get("/forgot-password")
+@app.get("/reset-password")
 @app.get("/search")
 @app.get("/scan")
 @app.get("/leaflet")
@@ -139,6 +143,8 @@ async def health_check():
             "environment_configured": bool(settings.ENVIRONMENT),
             "jwt_secret_configured": bool(settings.JWT_SECRET and len(settings.JWT_SECRET) > 10),
             "google_client_id_configured": bool(settings.GOOGLE_CLIENT_ID),
+            "google_oauth_configured": bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET),
+            "smtp_configured": bool(settings.SMTP_HOST and (settings.EMAIL_FROM or settings.SMTP_USERNAME)),
             "gemini_api_key_configured": bool(settings.GEMINI_API_KEY)
         }
     }
