@@ -330,6 +330,28 @@ def test_google_oauth_redirect_and_callback(monkeypatch):
         assert cb.status_code == 302
         assert "dawaai_session" in cb.cookies
 
+    # Step 4: Vercel X-Forwarded-* headers produce https redirect_uri
+    forwarded_redirect = client.get(
+        "/api/auth/google/login?lang=en",
+        headers={"x-forwarded-proto": "https", "x-forwarded-host": "dawaai-ai-vzkd.vercel.app"},
+        follow_redirects=False,
+    )
+    assert forwarded_redirect.status_code == 302
+    fwd_qs = urllib.parse.parse_qs(urllib.parse.urlparse(forwarded_redirect.headers["location"]).query)
+    assert fwd_qs["redirect_uri"][0] == "https://dawaai-ai-vzkd.vercel.app/api/auth/google/callback"
+    fwd_state = fwd_qs["state"][0]
+
+    # Step 5: Failed Google login (denied consent & failed token exchange)
+    denied_cb = client.get("/api/auth/google/callback?error=access_denied", follow_redirects=False)
+    assert denied_cb.status_code == 302
+    assert "/login?oauth_error=access_denied" in denied_cb.headers["location"]
+
+    failed_token_resp = MagicMock()
+    failed_token_resp.status_code = 400
+    with patch("app.auth.httpx.AsyncClient.post", new=AsyncMock(return_value=failed_token_resp)):
+        fail_cb = client.get(f"/api/auth/google/callback?code=bad_code&state={urllib.parse.quote(fwd_state)}", follow_redirects=False)
+        assert fail_cb.status_code == 401
+
 
 # 19. Unauthorized admin access & privilege escalation blocked
 def test_unauthorized_admin_access_and_escalation_blocked(mock_smtp):

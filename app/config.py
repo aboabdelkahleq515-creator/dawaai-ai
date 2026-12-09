@@ -72,12 +72,13 @@ class Settings(BaseModel):
     GOOGLE_CLIENT_SECRET: str = os.getenv("GOOGLE_CLIENT_SECRET", "")
     GOOGLE_REDIRECT_URI: str = os.getenv("GOOGLE_REDIRECT_URI", "")
 
-    # SMTP Email Delivery
+    # SMTP / Transactional Email Delivery
     SMTP_HOST: str = os.getenv("SMTP_HOST", "")
-    SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
+    SMTP_PORT: int = int(os.getenv("SMTP_PORT") or "587")
     SMTP_USERNAME: str = os.getenv("SMTP_USERNAME", os.getenv("SMTP_USER", ""))
     SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "")
     EMAIL_FROM: str = os.getenv("EMAIL_FROM", os.getenv("SMTP_FROM", ""))
+    RESEND_API_KEY: str = os.getenv("RESEND_API_KEY", "")
 
     # Persistent External Auth Database (PostgreSQL URL for Vercel serverless)
     AUTH_DATABASE_URL: str = os.getenv(

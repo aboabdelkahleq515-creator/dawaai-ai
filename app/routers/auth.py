@@ -33,6 +33,7 @@ from app.auth import (
     check_rate_limit, record_failed_attempt, reset_rate_limit,
     create_oauth_state, verify_oauth_state, build_google_authorize_url,
     exchange_google_code, verify_google_id_token, get_or_create_google_user,
+    get_google_client_id, is_google_oauth_configured,
     get_current_user, DEFAULT_SESSION_MINUTES, REMEMBER_ME_SESSION_MINUTES
 )
 from app.database import get_db
@@ -40,19 +41,29 @@ from app.database import get_db
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
+def _resolve_base_url(request: Request) -> str:
+    configured = (settings.APP_BASE_URL or "").strip()
+    if configured:
+        return configured.rstrip("/")
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "https").split(",")[0].strip()
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).split(",")[0].strip()
+    if host:
+        return f"{proto}://{host}".rstrip("/")
+    return str(request.base_url).rstrip("/")
+
+
 def _resolve_google_redirect_uri(request: Request) -> str:
     if settings.GOOGLE_REDIRECT_URI:
         return settings.GOOGLE_REDIRECT_URI.strip()
-    base = (settings.APP_BASE_URL or str(request.base_url)).rstrip("/")
-    return f"{base}/api/auth/google/callback"
+    return f"{_resolve_base_url(request)}/api/auth/google/callback"
 
 
 @router.get("/config")
 async def get_auth_config():
     """Returns non-sensitive public auth configuration for the frontend."""
     return {
-        "google_client_id": settings.GOOGLE_CLIENT_ID or "",
-        "google_oauth_enabled": bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET),
+        "google_client_id": get_google_client_id(),
+        "google_oauth_enabled": is_google_oauth_configured(),
         "is_production": is_production_env(),
     }
 
@@ -414,7 +425,7 @@ async def forgot_password(payload: ForgotPasswordRequest, request: Request):
         user = dict(user_row)
         if user.get("is_active", 1) and user.get("account_status") != "disabled":
             reset_token = create_auth_token(user["id"], "password_reset", expires_minutes=60)
-            base_url = (settings.APP_BASE_URL or str(request.base_url)).rstrip("/")
+            base_url = _resolve_base_url(request)
             reset_url = f"{base_url}/reset-password?token={urllib.parse.quote(reset_token)}"
             html_body, text_body = build_password_reset_email_html(user["full_name"], reset_token, reset_url)
             try:

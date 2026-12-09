@@ -324,49 +324,93 @@ def build_password_reset_email_html(full_name: str, reset_token: str, reset_url:
     return html_body, text_body
 
 
+def get_google_client_id() -> str:
+    return (settings.GOOGLE_CLIENT_ID or os.getenv("GOOGLE_CLIENT_ID", "")).strip()
+
+
+def get_google_client_secret() -> str:
+    return (settings.GOOGLE_CLIENT_SECRET or os.getenv("GOOGLE_CLIENT_SECRET", "")).strip()
+
+
+def is_google_oauth_configured() -> bool:
+    return bool(get_google_client_id() and get_google_client_secret())
+
+
+def is_email_delivery_configured() -> bool:
+    resend_key = (settings.RESEND_API_KEY or os.getenv("RESEND_API_KEY", "")).strip()
+    smtp_host = (settings.SMTP_HOST or os.getenv("SMTP_HOST", "")).strip()
+    email_from = (
+        settings.EMAIL_FROM
+        or os.getenv("EMAIL_FROM", os.getenv("SMTP_FROM", ""))
+        or settings.SMTP_USERNAME
+        or os.getenv("SMTP_USERNAME", os.getenv("SMTP_USER", ""))
+    ).strip()
+    if resend_key and email_from:
+        return True
+    return bool(smtp_host and email_from)
+
+
 def send_transactional_email(to_email: str, subject: str, html_body: str, text_body: str) -> None:
     """
-    Sends a real transactional email via configured SMTP provider.
-    Raises EmailDeliveryError if SMTP is unconfigured or delivery fails.
+    Sends a real transactional email via configured SMTP provider (or Resend HTTPS API).
+    Raises EmailDeliveryError if unconfigured or delivery fails.
     Never simulates delivery and never logs sensitive OTP/reset tokens.
     """
     smtp_host = (settings.SMTP_HOST or os.getenv("SMTP_HOST", "")).strip()
-    smtp_port = int(os.getenv("SMTP_PORT", str(settings.SMTP_PORT or 587)))
+    smtp_port = int((os.getenv("SMTP_PORT") or str(settings.SMTP_PORT or 587)).strip() or "587")
     smtp_username = (settings.SMTP_USERNAME or os.getenv("SMTP_USERNAME", os.getenv("SMTP_USER", ""))).strip()
     smtp_password = (settings.SMTP_PASSWORD or os.getenv("SMTP_PASSWORD", "")).strip()
     email_from = (settings.EMAIL_FROM or os.getenv("EMAIL_FROM", os.getenv("SMTP_FROM", "")) or smtp_username).strip()
+    resend_key = (settings.RESEND_API_KEY or os.getenv("RESEND_API_KEY", "")).strip()
 
-    if not smtp_host:
-        raise EmailDeliveryError("Email delivery service is not configured (SMTP_HOST missing).")
-    if not email_from:
-        raise EmailDeliveryError("Email sender address is not configured (EMAIL_FROM missing).")
+    if smtp_host:
+        if not email_from:
+            raise EmailDeliveryError("Email sender address is not configured (EMAIL_FROM missing).")
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = email_from
+        msg["To"] = to_email
+        msg.set_content(text_body)
+        msg.add_alternative(html_body, subtype="html")
 
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = email_from
-    msg["To"] = to_email
-    msg.set_content(text_body)
-    msg.add_alternative(html_body, subtype="html")
-
-    try:
-        if smtp_port == 465:
-            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15) as server:
-                if smtp_username and smtp_password:
-                    server.login(smtp_username, smtp_password)
-                server.send_message(msg)
-        else:
-            with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
-                server.ehlo()
-                try:
-                    server.starttls()
+        try:
+            if smtp_port == 465:
+                with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15) as server:
+                    if smtp_username and smtp_password:
+                        server.login(smtp_username, smtp_password)
+                    server.send_message(msg)
+            else:
+                with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
                     server.ehlo()
-                except smtplib.SMTPNotSupportedError:
-                    pass
-                if smtp_username and smtp_password:
-                    server.login(smtp_username, smtp_password)
-                server.send_message(msg)
-    except (smtplib.SMTPException, OSError) as exc:
-        raise EmailDeliveryError(f"SMTP delivery failed: {exc.__class__.__name__}") from exc
+                    try:
+                        server.starttls()
+                        server.ehlo()
+                    except smtplib.SMTPNotSupportedError:
+                        pass
+                    if smtp_username and smtp_password:
+                        server.login(smtp_username, smtp_password)
+                    server.send_message(msg)
+            return
+        except (smtplib.SMTPException, OSError) as exc:
+            raise EmailDeliveryError(f"SMTP delivery failed: {exc.__class__.__name__}") from exc
+
+    if resend_key:
+        if not email_from:
+            raise EmailDeliveryError("Email sender address is not configured (EMAIL_FROM missing).")
+        try:
+            resp = httpx.post(
+                "https://api.resend.com/emails",
+                headers={"Authorization": f"Bearer {resend_key}", "Content-Type": "application/json"},
+                json={"from": email_from, "to": [to_email], "subject": subject, "html": html_body, "text": text_body},
+                timeout=15.0,
+            )
+            if resp.status_code >= 400:
+                raise EmailDeliveryError(f"Resend API delivery failed with status {resp.status_code}")
+            return
+        except httpx.RequestError as exc:
+            raise EmailDeliveryError(f"Email API network error: {exc.__class__.__name__}") from exc
+
+    raise EmailDeliveryError("Email delivery service is not configured (SMTP_HOST missing).")
 
 
 # --- JWT Creation, Validation, Revocation, and Secure Cookies ---
@@ -642,13 +686,14 @@ def verify_oauth_state(state: str) -> Optional[dict]:
 
 def build_google_authorize_url(redirect_uri: str, state: str) -> str:
     """Builds Google's official OAuth 2.0 authorization URL with account selection."""
-    if not settings.GOOGLE_CLIENT_ID:
+    client_id = get_google_client_id()
+    if not client_id:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Google OAuth is not configured on the server."
         )
     params = {
-        "client_id": settings.GOOGLE_CLIENT_ID,
+        "client_id": client_id,
         "redirect_uri": redirect_uri,
         "response_type": "code",
         "scope": "openid email profile",
@@ -661,7 +706,9 @@ def build_google_authorize_url(redirect_uri: str, state: str) -> str:
 
 async def exchange_google_code(code: str, redirect_uri: str) -> Dict[str, Any]:
     """Exchanges a Google OAuth authorization code for tokens and verifies the ID token."""
-    if not settings.GOOGLE_CLIENT_ID or not settings.GOOGLE_CLIENT_SECRET:
+    client_id = get_google_client_id()
+    client_secret = get_google_client_secret()
+    if not client_id or not client_secret:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Google OAuth client credentials are not configured."
@@ -673,8 +720,8 @@ async def exchange_google_code(code: str, redirect_uri: str) -> Dict[str, Any]:
                 "https://oauth2.googleapis.com/token",
                 data={
                     "code": code,
-                    "client_id": settings.GOOGLE_CLIENT_ID,
-                    "client_secret": settings.GOOGLE_CLIENT_SECRET,
+                    "client_id": client_id,
+                    "client_secret": client_secret,
                     "redirect_uri": redirect_uri,
                     "grant_type": "authorization_code",
                 },
@@ -731,9 +778,10 @@ async def verify_google_id_token(id_token: str) -> Dict[str, Any]:
                 detail="Google token issuer verification failed."
             )
 
-        if settings.GOOGLE_CLIENT_ID:
+        client_id = get_google_client_id()
+        if client_id:
             aud = data.get("aud")
-            if aud != settings.GOOGLE_CLIENT_ID:
+            if aud != client_id:
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
                     detail="Google token audience mismatch."

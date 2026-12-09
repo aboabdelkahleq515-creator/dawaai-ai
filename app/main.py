@@ -14,6 +14,7 @@ from app.database import init_db, ensure_database_loaded
 from app.medicines_db import seed_initial_medicines
 from app.routers import auth, medicines, scan, leaflets, assistant, reviews, statistics
 from app.ai_provider import ai_provider
+from app.auth import get_google_client_id, is_google_oauth_configured, is_email_delivery_configured
 from app.database import get_db
 from datetime import datetime, timezone
 
@@ -142,9 +143,9 @@ async def health_check():
         "env_status": {
             "environment_configured": bool(settings.ENVIRONMENT),
             "jwt_secret_configured": bool(settings.JWT_SECRET and len(settings.JWT_SECRET) > 10),
-            "google_client_id_configured": bool(settings.GOOGLE_CLIENT_ID),
-            "google_oauth_configured": bool(settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET),
-            "smtp_configured": bool(settings.SMTP_HOST and (settings.EMAIL_FROM or settings.SMTP_USERNAME)),
+            "google_client_id_configured": bool(get_google_client_id()),
+            "google_oauth_configured": is_google_oauth_configured(),
+            "smtp_configured": is_email_delivery_configured(),
             "gemini_api_key_configured": bool(settings.GEMINI_API_KEY)
         }
     }
